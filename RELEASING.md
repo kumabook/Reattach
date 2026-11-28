@@ -99,3 +99,23 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - Review notes describe the menu bar app and the Settings steps: address and port, Cloudflare Access credentials, and the reusable setup token.
 - Submitted: state `WAITING_FOR_REVIEW`; submission `bf80a579-7511-435d-9e22-98464e6d601f`.
 - When preparing demo tmux sessions, always target the demo socket with `tmux -S <socket>` and unset `TMUX`; otherwise commands such as `kill-server` reach the developer's own tmux server.
+
+## Submission record — 2026-11-29 (iOS 2.1.0 and Mac 2.1.0)
+
+### iOS 2.1.0 (62)
+
+- Selected Xcode Cloud build 62, source `1279335`. The push did not trigger Xcode Cloud (the head commit did not touch `ios/`), so the run was started through the App Store Connect API. Archive, internal and external TestFlight all succeeded.
+- 2.1 adds the first-run setup guide (`reattachd init` and the QR code), helper keys above the on-screen keyboard in direct input mode, ⌘⇧P / ⌘⇧I shortcuts, and replies from Apple Watch behind Reattach Pro. Command history keeps 100 entries for everyone; the Mac app stays free.
+- Published daemon `v2.1.0` and `v2.1.1` (`reattachd init`, Mac app pairing via `reattach-mac://`). The review server ran 2.0.4 and now runs the 2.1.1 Linux musl artifact (previous binary kept as `/usr/local/bin/reattachd.2.0.4`).
+- The Cloudflare Access service token was rotated on 2026-11-28. The old secret was still in the review notes, and the 2.1.0 review notes had lost the connection steps and the QR attachment. Rewrote the notes with the new secret, regenerated the setup URL QR from the reusable token as `Reattach-2.1.0-review-QR.png` (decoded and verified) and attached it.
+- Verified through Cloudflare with the new credentials: registration with the reusable setup token succeeds and `/sessions`, `/activity` and `/attention` return 200. The check devices and older `release-check-*` / `App Review build43 verification` devices were revoked afterwards.
+- Store: new text and screenshots uploaded with deliver (fastlane 2.242.0). iPhone 6.9", iPhone Duo (outer display, with the pane layout on the opened inner display in landscape), iPad 13" and Apple Watch 46mm; six images per device and locale, two for Watch. The product page header and search result image (universal 5244x2950) was uploaded and placed with `fastlane/upload_creative_assets.rb`, since deliver does not support it yet.
+- Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `685d543c-2ec4-42a1-84f4-e8e6a61bf0ca`.
+- At release, revert `1279335` to publish the new top page.
+
+### Mac 2.1.0 (4)
+
+- Source `ff06d58`. Adds pasting a setup URL into Settings > Connection ("Setup URL or Token") and the `reattach-mac://pair` link that `reattachd init` opens, with a confirmation before connecting. `macos/Tests/run.sh` passed.
+- Archived locally and uploaded with `xcodebuild -exportArchive` (destination `upload`). Created the 2.1.0 version through the API, uploaded the descriptions and promotional text from `macos/AppStore/` and wrote the what's new text. Screenshots were inherited from 2.0.1.
+- Review notes updated for 2.1.0 and the rotated Cloudflare Access secret.
+- Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `68d88ecd-6f14-48c9-93d2-7a94cd93c659`.
