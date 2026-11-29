@@ -4,6 +4,7 @@ mod apns;
 mod attention;
 mod auth;
 mod init;
+mod noise;
 mod codex_attention;
 mod notification_content;
 mod permission_prompt;
@@ -1181,6 +1182,17 @@ async fn run_daemon(
             .merge(register_routes)
     } else {
         base_routes.merge(register_routes)
+    };
+
+    let app = if std::env::var_os("REATTACHD_NOISE").is_some() {
+        let key = noise::load_or_create_key(&data_dir).expect("Failed to load the Noise key");
+        tracing::info!(
+            "Noise endpoint enabled at /noise (machine key {})",
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &key.public)
+        );
+        app.clone().merge(noise::router(key, app))
+    } else {
+        app
     };
 
     let port = std::env::var("REATTACHD_PORT")
