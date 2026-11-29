@@ -6,6 +6,7 @@
 //! key: an unknown key may only call `POST /register`, which binds the key to the
 //! new device. Enabled only when `REATTACHD_NOISE` is set.
 
+use std::collections::HashMap;
 use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
@@ -23,7 +24,15 @@ use axum::{
     Router,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use futures_util::{SinkExt, StreamExt};
+use hyper_util::{rt::TokioIo, service::TowerToHyperService};
 use serde::{Deserialize, Serialize};
+use tokio::io::DuplexStream;
+use tokio::sync::mpsc;
+use tokio_tungstenite::{
+    tungstenite::{self, client::IntoClientRequest, Message as Frame},
+    WebSocketStream,
+};
 use tower::ServiceExt;
 
 use crate::auth::{AuthService, SharedAuthService};
@@ -124,6 +133,53 @@ impl Session {
         plaintext.truncate(length);
         Ok(plaintext)
     }
+
+    /// Splits an envelope into Noise messages. Each plaintext starts with a flag
+    /// byte: `FRAME_MORE` when another frame of the same envelope follows, `FRAME_END` on the last.
+    pub fn seal(&mut self, envelope: &[u8]) -> Result<Vec<Vec<u8>>, snow::Error> {
+        let chunks: Vec<&[u8]> = if envelope.is_empty() {
+            vec![&[]]
+        } else {
+            envelope.chunks(MAX_PLAINTEXT - 1).collect()
+        };
+        let last = chunks.len() - 1;
+        chunks
+            .into_iter()
+            .enumerate()
+            .map(|(index, chunk)| {
+                let mut plaintext = Vec::with_capacity(chunk.len() + 1);
+                plaintext.push(if index == last { FRAME_END } else { FRAME_MORE });
+                plaintext.extend_from_slice(chunk);
+                self.encrypt(&plaintext)
+            })
+            .collect()
+    }
+}
+
+const FRAME_MORE: u8 = 0;
+const FRAME_END: u8 = 1;
+const MAX_ENVELOPE: usize = 8 * 1024 * 1024;
+const MAX_STREAMS: usize = 16;
+const QUEUE_LEN: usize = 64;
+
+#[derive(Default)]
+pub struct Reassembler(Vec<u8>);
+
+impl Reassembler {
+    /// Returns the envelope once its last frame arrives, or `Err` for a malformed or oversized one.
+    #[allow(clippy::result_unit_err)]
+    pub fn push(&mut self, frame: &[u8]) -> Result<Option<Vec<u8>>, ()> {
+        let (&flag, chunk) = frame.split_first().ok_or(())?;
+        if self.0.len() + chunk.len() > MAX_ENVELOPE {
+            return Err(());
+        }
+        self.0.extend_from_slice(chunk);
+        match flag {
+            FRAME_MORE => Ok(None),
+            FRAME_END => Ok(Some(std::mem::take(&mut self.0))),
+            _ => Err(()),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -140,6 +196,35 @@ pub struct RelayResponse {
     id: u64,
     status: u16,
     body: serde_json::Value,
+}
+
+/// Envelopes from the device. `open` starts a stream on one of the WebSocket
+/// routes (`/panes/{target}/stream`, `/sessions/stream`); `send` and `close` act on it.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    Request(RelayRequest),
+    Open { stream: u64, path: String },
+    Send { stream: u64, text: String },
+    Close { stream: u64 },
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    Response(RelayResponse),
+    Opened {
+        stream: u64,
+    },
+    Message {
+        stream: u64,
+        text: String,
+    },
+    Closed {
+        stream: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
 }
 
 struct NoiseState {
@@ -173,6 +258,26 @@ async fn upgrade(ws: WebSocketUpgrade, State(state): State<Arc<NoiseState>>) -> 
         .on_upgrade(move |socket| serve(socket, state))
 }
 
+async fn send_sealed(
+    socket: &mut WebSocket,
+    session: &mut Session,
+    message: &ServerMessage,
+) -> Result<(), ()> {
+    let envelope = serde_json::to_vec(message).expect("serializable message");
+    let frames = session.seal(&envelope).map_err(|_| ())?;
+    for frame in frames {
+        socket
+            .send(Message::Binary(frame.into()))
+            .await
+            .map_err(|_| ())?;
+    }
+    Ok(())
+}
+
+fn valid_path(path: &str) -> bool {
+    path.starts_with('/') && !path.starts_with("/noise")
+}
+
 async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
     let Some(Ok(Message::Binary(first))) = socket.recv().await else {
         return;
@@ -193,33 +298,170 @@ async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
         return;
     }
     let mut session = accepted.session;
+    let device_key = accepted.device_key;
+    let (outgoing, mut queued) = mpsc::channel::<ServerMessage>(QUEUE_LEN);
+    let mut streams: HashMap<u64, mpsc::Sender<String>> = HashMap::new();
+    let mut incoming = Reassembler::default();
 
-    while let Some(Ok(message)) = socket.recv().await {
-        let ciphertext = match message {
-            Message::Binary(bytes) => bytes,
-            Message::Ping(_) | Message::Pong(_) => continue,
-            Message::Text(_) | Message::Close(_) => break,
+    loop {
+        let reply = tokio::select! {
+            message = socket.recv() => {
+                let ciphertext = match message {
+                    Some(Ok(Message::Binary(bytes))) => bytes,
+                    Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
+                    _ => break,
+                };
+                let Ok(frame) = session.decrypt(&ciphertext) else {
+                    tracing::warn!("Dropping Noise session: a message failed to decrypt");
+                    break;
+                };
+                let Ok(envelope) = incoming.push(&frame) else { break };
+                let Some(envelope) = envelope else { continue };
+                let Ok(message) = serde_json::from_slice::<ClientMessage>(&envelope) else { break };
+                match message {
+                    ClientMessage::Request(request) => match &peer {
+                        Peer::Paired { device_token } => {
+                            let (app, token, outgoing) = (state.app.clone(), device_token.clone(), outgoing.clone());
+                            tokio::spawn(async move {
+                                let response = dispatch(&app, Some(&token), request).await;
+                                let _ = outgoing.send(ServerMessage::Response(response)).await;
+                            });
+                            None
+                        }
+                        Peer::Unpaired => Some(ServerMessage::Response(
+                            handle(&state.app, &state.auth, &device_key, &mut peer, request).await,
+                        )),
+                    },
+                    ClientMessage::Open { stream, path } => {
+                        let reject = |error: &str| Some(ServerMessage::Closed { stream, error: Some(error.into()) });
+                        match &peer {
+                            Peer::Unpaired => reject("not paired"),
+                            _ if streams.contains_key(&stream) => reject("stream already open"),
+                            _ if streams.len() >= MAX_STREAMS => reject("too many streams"),
+                            _ if !valid_path(&path) => reject("invalid path"),
+                            Peer::Paired { device_token } => {
+                                let (input, inbox) = mpsc::channel(QUEUE_LEN);
+                                streams.insert(stream, input);
+                                tokio::spawn(run_stream(state.app.clone(), device_token.clone(), stream, path, inbox, outgoing.clone()));
+                                None
+                            }
+                        }
+                    }
+                    ClientMessage::Send { stream, text } => match streams.get(&stream).map(|input| input.try_send(text)) {
+                        None | Some(Ok(())) => None,
+                        Some(Err(_)) => {
+                            streams.remove(&stream);
+                            Some(ServerMessage::Closed { stream, error: Some("input overflow".into()) })
+                        }
+                    },
+                    ClientMessage::Close { stream } => {
+                        streams.remove(&stream);
+                        None
+                    }
+                }
+            }
+            Some(message) = queued.recv() => {
+                if let ServerMessage::Closed { stream, .. } = &message {
+                    streams.remove(stream);
+                }
+                Some(message)
+            }
         };
-        let Ok(plaintext) = session.decrypt(&ciphertext) else {
-            tracing::warn!("Dropping Noise session: a message failed to decrypt");
-            break;
-        };
-        let Ok(request) = serde_json::from_slice::<RelayRequest>(&plaintext) else {
-            break;
-        };
-        let response = handle(
-            &state.app,
-            &state.auth,
-            &accepted.device_key,
-            &mut peer,
-            request,
-        )
-        .await;
-        let Ok(message) = session.encrypt(&response) else {
-            break;
-        };
-        if socket.send(Message::Binary(message.into())).await.is_err() {
-            break;
+        if let Some(reply) = reply {
+            if send_sealed(&mut socket, &mut session, &reply).await.is_err() {
+                break;
+            }
+        }
+    }
+}
+
+/// Bridges one stream to the existing WebSocket route by serving the router over
+/// an in-memory connection, so the route handlers stay unchanged.
+async fn run_stream(
+    app: Router,
+    device_token: String,
+    stream: u64,
+    path: String,
+    mut inbox: mpsc::Receiver<String>,
+    outgoing: mpsc::Sender<ServerMessage>,
+) {
+    let error = match connect(app, &path, &device_token).await {
+        Err(error) => Some(error),
+        Ok(socket) => {
+            if outgoing.send(ServerMessage::Opened { stream }).await.is_err() {
+                return;
+            }
+            pump(socket, stream, &mut inbox, &outgoing).await
+        }
+    };
+    let _ = outgoing.send(ServerMessage::Closed { stream, error }).await;
+}
+
+async fn connect(
+    app: Router,
+    path: &str,
+    device_token: &str,
+) -> Result<WebSocketStream<DuplexStream>, String> {
+    let (client, server) = tokio::io::duplex(MAX_MESSAGE * 4);
+    let service = TowerToHyperService::new(app);
+    tokio::spawn(async move {
+        let _ = hyper::server::conn::http1::Builder::new()
+            .serve_connection(TokioIo::new(server), service)
+            .with_upgrades()
+            .await;
+    });
+    let mut request = format!("ws://reattachd{}", path)
+        .into_client_request()
+        .map_err(|error| error.to_string())?;
+    request.headers_mut().insert(
+        header::AUTHORIZATION,
+        format!("Bearer {}", device_token)
+            .parse()
+            .map_err(|_| "invalid token".to_string())?,
+    );
+    match tokio_tungstenite::client_async(request, client).await {
+        Ok((socket, _)) => Ok(socket),
+        Err(tungstenite::Error::Http(response)) => Err(format!("HTTP {}", response.status().as_u16())),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+async fn pump(
+    socket: WebSocketStream<DuplexStream>,
+    stream: u64,
+    inbox: &mut mpsc::Receiver<String>,
+    outgoing: &mpsc::Sender<ServerMessage>,
+) -> Option<String> {
+    let (mut sink, mut source) = socket.split();
+    loop {
+        tokio::select! {
+            frame = source.next() => match frame {
+                Some(Ok(Frame::Text(text))) => {
+                    let message = ServerMessage::Message { stream, text: text.to_string() };
+                    if outgoing.send(message).await.is_err() {
+                        return None;
+                    }
+                }
+                Some(Ok(Frame::Ping(payload))) => {
+                    if sink.send(Frame::Pong(payload)).await.is_err() {
+                        return None;
+                    }
+                }
+                Some(Ok(Frame::Close(_))) | None => return None,
+                Some(Ok(_)) => {}
+                Some(Err(error)) => return Some(error.to_string()),
+            },
+            text = inbox.recv() => match text {
+                Some(text) => {
+                    if sink.send(Frame::Text(text.into())).await.is_err() {
+                        return None;
+                    }
+                }
+                None => {
+                    let _ = sink.send(Frame::Close(None)).await;
+                    return None;
+                }
+            },
         }
     }
 }
@@ -230,24 +472,22 @@ pub async fn handle(
     device_key: &str,
     peer: &mut Peer,
     request: RelayRequest,
-) -> Vec<u8> {
+) -> RelayResponse {
     if let Peer::Paired { device_token } = peer {
         return dispatch(app, Some(device_token), request).await;
     }
-    if request.method != "POST" || request.path != "/register" {
-        return encode(
-            request.id,
-            401,
-            "This device is not paired. Scan the QR code again.".into(),
-        );
-    }
     let id = request.id;
-    let encoded = dispatch(app, None, request).await;
-    let Ok(response) = serde_json::from_slice::<RelayResponse>(&encoded) else {
-        return encoded;
+    let reply = |status: u16, body: &str| RelayResponse {
+        id,
+        status,
+        body: body.into(),
     };
+    if request.method != "POST" || request.path != "/register" {
+        return reply(401, "This device is not paired. Scan the QR code again.");
+    }
+    let response = dispatch(app, None, request).await;
     if response.status != 200 {
-        return encoded;
+        return response;
     }
     let field = |name: &str| {
         response
@@ -257,24 +497,20 @@ pub async fn handle(
             .map(str::to_string)
     };
     let (Some(device_id), Some(device_token)) = (field("device_id"), field("device_token")) else {
-        return encode(id, 502, "unexpected registration response".into());
+        return reply(502, "unexpected registration response");
     };
     if !auth.bind_noise_key(&device_token, device_key).await {
         auth.revoke_device(&device_id).await;
-        return encode(id, 409, "This device key is already paired.".into());
+        return reply(409, "This device key is already paired.");
     }
     *peer = Peer::Paired { device_token };
-    encoded
+    response
 }
 
-fn encode(id: u64, status: u16, body: serde_json::Value) -> Vec<u8> {
-    serde_json::to_vec(&RelayResponse { id, status, body }).expect("serializable response")
-}
-
-pub async fn dispatch(app: &Router, device_token: Option<&str>, request: RelayRequest) -> Vec<u8> {
+pub async fn dispatch(app: &Router, device_token: Option<&str>, request: RelayRequest) -> RelayResponse {
     let id = request.id;
-    let reply = |status: u16, body: serde_json::Value| encode(id, status, body);
-    if !request.path.starts_with('/') || request.path.starts_with("/noise") {
+    let reply = |status: u16, body: serde_json::Value| RelayResponse { id, status, body };
+    if !valid_path(&request.path) {
         return reply(400, "invalid path".into());
     }
 
@@ -300,17 +536,13 @@ pub async fn dispatch(app: &Router, device_token: Option<&str>, request: RelayRe
         Err(never) => match never {},
     };
     let status = response.status().as_u16();
-    let Ok(bytes) = axum::body::to_bytes(response.into_body(), MAX_PLAINTEXT).await else {
+    let Ok(bytes) = axum::body::to_bytes(response.into_body(), MAX_ENVELOPE / 2).await else {
         return reply(502, "response too large".into());
     };
     let body = serde_json::from_slice(&bytes).unwrap_or_else(|_| {
         serde_json::Value::String(String::from_utf8_lossy(&bytes).into_owned())
     });
-    let encoded = reply(status, body);
-    if encoded.len() > MAX_PLAINTEXT {
-        return reply(502, "response too large".into());
-    }
-    encoded
+    reply(status, body)
 }
 
 #[cfg(test)]
@@ -360,7 +592,7 @@ mod tests {
         peer: &mut Peer,
         request: RelayRequest,
     ) -> RelayResponse {
-        serde_json::from_slice(&handle(app, auth, key, peer, request).await).unwrap()
+        handle(app, auth, key, peer, request).await
     }
 
     #[tokio::test]
@@ -667,8 +899,7 @@ mod tests {
             "id": 7, "method": "POST", "path": "/echo", "body": { "text": "ls" }
         }))
         .unwrap();
-        let response: RelayResponse =
-            serde_json::from_slice(&dispatch(&app, Some("secret"), request).await).unwrap();
+        let response = dispatch(&app, Some("secret"), request).await;
         assert_eq!(
             response,
             RelayResponse {
@@ -682,8 +913,126 @@ mod tests {
             "id": 8, "method": "GET", "path": "/noise"
         }))
         .unwrap();
-        let response: RelayResponse =
-            serde_json::from_slice(&dispatch(&app, None, request).await).unwrap();
+        let response = dispatch(&app, None, request).await;
         assert_eq!(response.status, 400);
+    }
+
+    #[test]
+    fn large_envelopes_are_split_and_reassembled() {
+        let (mut device, mut machine) = connect();
+        let envelope: Vec<u8> = (0..200_000).map(|i| (i % 251) as u8).collect();
+        let frames = device.seal(&envelope).unwrap();
+        assert_eq!(frames.len(), 4);
+        assert!(frames.iter().all(|frame| frame.len() <= MAX_MESSAGE));
+        let mut reassembler = Reassembler::default();
+        let mut result = None;
+        for frame in frames {
+            assert!(result.is_none());
+            result = reassembler.push(&machine.decrypt(&frame).unwrap()).unwrap();
+        }
+        assert_eq!(result.unwrap(), envelope);
+
+        let empty = device.seal(&[]).unwrap();
+        assert_eq!(empty.len(), 1);
+        assert_eq!(
+            reassembler.push(&machine.decrypt(&empty[0]).unwrap()).unwrap(),
+            Some(Vec::new())
+        );
+    }
+
+    #[test]
+    fn malformed_or_oversized_frames_are_rejected() {
+        let mut reassembler = Reassembler::default();
+        assert!(reassembler.push(&[]).is_err());
+        assert!(reassembler.push(&[7, 1, 2]).is_err());
+        let mut reassembler = Reassembler::default();
+        let chunk = vec![0u8; MAX_PLAINTEXT];
+        let mut result = Ok(None);
+        for _ in 0..=(MAX_ENVELOPE / (MAX_PLAINTEXT - 1)) {
+            result = reassembler.push(&chunk);
+            if result.is_err() {
+                break;
+            }
+        }
+        assert!(result.is_err());
+    }
+
+    fn echo_stream_app() -> Router {
+        use axum::extract::ws::{Message as WsMessage, WebSocketUpgrade};
+        Router::new().route(
+            "/echo/stream",
+            get(|ws: WebSocketUpgrade, headers: HeaderMap| async move {
+                let auth = headers
+                    .get(header::AUTHORIZATION)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_string();
+                ws.on_upgrade(move |mut socket| async move {
+                    let _ = socket.send(WsMessage::Text(auth.into())).await;
+                    let _ = socket.send(WsMessage::Ping(Vec::new().into())).await;
+                    while let Some(Ok(message)) = socket.recv().await {
+                        match message {
+                            WsMessage::Text(text) => {
+                                let _ = socket.send(WsMessage::Text(format!("echo {}", text.as_str()).into())).await;
+                            }
+                            WsMessage::Pong(_) => {
+                                let _ = socket.send(WsMessage::Text("pong".into())).await;
+                            }
+                            WsMessage::Close(_) => break,
+                            _ => {}
+                        }
+                    }
+                })
+            }),
+        )
+    }
+
+    #[tokio::test]
+    async fn streams_bridge_to_websocket_routes() {
+        let (input, inbox) = mpsc::channel(QUEUE_LEN);
+        let (outgoing, mut queued) = mpsc::channel(QUEUE_LEN);
+        tokio::spawn(run_stream(echo_stream_app(), "secret".into(), 3, "/echo/stream".into(), inbox, outgoing));
+
+        assert_eq!(queued.recv().await, Some(ServerMessage::Opened { stream: 3 }));
+        assert_eq!(
+            queued.recv().await,
+            Some(ServerMessage::Message { stream: 3, text: "Bearer secret".into() })
+        );
+        assert_eq!(
+            queued.recv().await,
+            Some(ServerMessage::Message { stream: 3, text: "pong".into() })
+        );
+        input.send("ls".into()).await.unwrap();
+        assert_eq!(
+            queued.recv().await,
+            Some(ServerMessage::Message { stream: 3, text: "echo ls".into() })
+        );
+        drop(input);
+        assert_eq!(queued.recv().await, Some(ServerMessage::Closed { stream: 3, error: None }));
+    }
+
+    #[tokio::test]
+    async fn missing_stream_route_closes_with_an_error() {
+        let (_input, inbox) = mpsc::channel(QUEUE_LEN);
+        let (outgoing, mut queued) = mpsc::channel(QUEUE_LEN);
+        run_stream(echo_stream_app(), "secret".into(), 4, "/missing".into(), inbox, outgoing).await;
+        assert_eq!(
+            queued.recv().await,
+            Some(ServerMessage::Closed { stream: 4, error: Some("HTTP 404".into()) })
+        );
+    }
+
+    #[test]
+    fn client_messages_use_a_type_tag() {
+        let open: ClientMessage =
+            serde_json::from_str(r#"{"type":"open","stream":1,"path":"/sessions/stream"}"#).unwrap();
+        assert!(matches!(open, ClientMessage::Open { stream: 1, .. }));
+        let request: ClientMessage =
+            serde_json::from_str(r#"{"type":"request","id":2,"method":"GET","path":"/sessions"}"#).unwrap();
+        assert!(matches!(request, ClientMessage::Request(RelayRequest { id: 2, .. })));
+        assert_eq!(
+            serde_json::to_value(ServerMessage::Closed { stream: 1, error: None }).unwrap(),
+            serde_json::json!({ "type": "closed", "stream": 1 })
+        );
     }
 }

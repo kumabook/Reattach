@@ -2,71 +2,156 @@ import Foundation
 import XCTest
 @testable import ReattachNoise
 
-/// Talks to a running reattachd started with `REATTACHD_NOISE=1`.
+/// Talks to a running reattachd started with `REATTACHD_NOISE=1` and a fresh data directory.
+/// Reads tmux state only; it never sends keys to a pane. Point reattachd at a throwaway
+/// tmux server (`TMUX_TMPDIR`) with a pane holding more than 64KB of output to cover framing.
 ///
 ///     REATTACH_NOISE_URL=ws://127.0.0.1:18787/noise \
 ///     REATTACH_NOISE_MACHINE_KEY=<base64 key from the log> \
-///     REATTACH_SETUP_TOKEN=<token from reattachd setup> \
+///     REATTACH_SETUP_TOKEN=<reusable token from reattachd setup --reusable> \
 ///     swift test --filter NoiseLiveTests
 final class NoiseLiveTests: XCTestCase {
     private var url: URL!
     private var machineKey: Data!
+    private var setupToken: String!
 
     override func setUpWithError() throws {
         let env = ProcessInfo.processInfo.environment
         guard let url = env["REATTACH_NOISE_URL"].flatMap(URL.init(string:)),
-              let key = env["REATTACH_NOISE_MACHINE_KEY"].flatMap({ Data(base64Encoded: $0) })
-        else { throw XCTSkip("REATTACH_NOISE_URL and REATTACH_NOISE_MACHINE_KEY are not set") }
+              let key = env["REATTACH_NOISE_MACHINE_KEY"].flatMap({ Data(base64Encoded: $0) }),
+              let setupToken = env["REATTACH_SETUP_TOKEN"]
+        else { throw XCTSkip("REATTACH_NOISE_URL, REATTACH_NOISE_MACHINE_KEY and REATTACH_SETUP_TOKEN are not set") }
         self.url = url
         machineKey = key
+        self.setupToken = setupToken
+    }
+
+    private func pairedDevice() async throws -> NoiseKeyPair {
+        let device = NoiseKeyPair()
+        let channel = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: device)
+        let registered = try await channel.request(method: "POST", path: "/register",
+                                                   body: ["setup_token": setupToken!, "device_name": "Noise spike"])
+        XCTAssertEqual(registered.status, 200, "\(registered.body)")
+        await channel.close()
+        return device
     }
 
     func testDeviceKeyIsBoundOnRegistration() async throws {
-        let setupToken = try XCTUnwrap(ProcessInfo.processInfo.environment["REATTACH_SETUP_TOKEN"])
         let device = NoiseKeyPair()
+        let channel = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: device)
+        let unpaired = try await channel.request(method: "GET", path: "/sessions")
+        XCTAssertEqual(unpaired.status, 401)
+        let registered = try await channel.request(method: "POST", path: "/register",
+                                                   body: ["setup_token": setupToken!, "device_name": "Noise spike"])
+        XCTAssertEqual(registered.status, 200, "\(registered.body)")
+        let paired = try await channel.request(method: "GET", path: "/sessions")
+        XCTAssertEqual(paired.status, 200, "\(paired.body)")
+        await channel.close()
 
-        var connection = try await Connection.open(url: url, machineKey: machineKey, device: device)
-        let unpaired = try await connection.request(id: 1, method: "GET", path: "/sessions")
-        XCTAssertEqual(unpaired["status"] as? Int, 401)
-        let registered = try await connection.request(id: 2, method: "POST", path: "/register",
-                                                      body: ["setup_token": setupToken, "device_name": "Noise spike"])
-        XCTAssertEqual(registered["status"] as? Int, 200, "\(registered)")
-        let paired = try await connection.request(id: 3, method: "GET", path: "/sessions")
-        XCTAssertEqual(paired["status"] as? Int, 200, "\(paired)")
-        XCTAssertNotNil(paired["body"] as? [Any])
-        connection.close()
+        let reconnected = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: device)
+        let sessions = try await reconnected.request(method: "GET", path: "/sessions")
+        XCTAssertEqual(sessions.status, 200)
+        await reconnected.close()
 
-        var reconnected = try await Connection.open(url: url, machineKey: machineKey, device: device)
-        let sessions = try await reconnected.request(id: 1, method: "GET", path: "/sessions")
-        XCTAssertEqual(sessions["status"] as? Int, 200, "\(sessions)")
-        reconnected.close()
+        let stranger = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: NoiseKeyPair())
+        let rejected = try await stranger.request(method: "GET", path: "/sessions")
+        XCTAssertEqual(rejected.status, 401)
+        do {
+            _ = try await stranger.openStream(path: "/sessions/stream")
+            XCTFail("an unpaired device opened a stream")
+        } catch NoiseChannelError.streamClosed(let reason) {
+            XCTAssertEqual(reason, "not paired")
+        }
+        await stranger.close()
+    }
 
-        var stranger = try await Connection.open(url: url, machineKey: machineKey, device: NoiseKeyPair())
-        let rejected = try await stranger.request(id: 1, method: "GET", path: "/sessions")
-        XCTAssertEqual(rejected["status"] as? Int, 401)
-        stranger.close()
+    func testStreamsAndRequestsShareOneChannel() async throws {
+        let channel = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: try await pairedDevice())
+
+        let events = try await channel.openStream(path: "/sessions/stream")
+        var eventIterator = events.messages.makeAsyncIterator()
+        let first = try await eventIterator.next()
+        XCTAssertEqual(first, #"{"type":"sessions_changed"}"#)
+
+        let sessions = try await channel.request(method: "GET", path: "/sessions")
+        XCTAssertEqual(sessions.status, 200)
+        let target = try XCTUnwrap(((sessions.body as? [[String: Any]])?.first?["windows"] as? [[String: Any]])?
+            .first?["panes"] as? [[String: Any]])?.first?["target"] as? String
+        let encoded = try XCTUnwrap(target?.addingPercentEncoding(withAllowedCharacters: .alphanumerics), "no tmux pane to stream")
+
+        let pane = try await channel.openStream(path: "/panes/\(encoded)/stream?lines=1000")
+        var paneIterator = pane.messages.makeAsyncIterator()
+        let nextReady = try await paneIterator.next()
+        let ready = try XCTUnwrap(nextReady)
+        XCTAssertTrue(ready.contains(#""type":"ready""#), ready)
+        let nextOutput = try await paneIterator.next()
+        let output = try XCTUnwrap(nextOutput)
+        XCTAssertTrue(output.contains(#""type":"output""#), String(output.prefix(200)))
+
+        let output2 = try await channel.request(method: "GET", path: "/panes/\(encoded)/output?lines=1000")
+        XCTAssertEqual(output2.status, 200)
+
+        await pane.close()
+        await events.close()
+        let afterClose = try await channel.request(method: "GET", path: "/sessions")
+        XCTAssertEqual(afterClose.status, 200)
+        await channel.close()
+    }
+
+    /// Needs a pane whose last 1000 lines exceed one Noise message (64KB), so both directions are split into frames.
+    func testLargeEnvelopesCrossTheChannel() async throws {
+        let channel = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: try await pairedDevice())
+        let sessions = try await channel.request(method: "GET", path: "/sessions", body: ["padding": String(repeating: "x", count: 200_000)])
+        XCTAssertEqual(sessions.status, 200)
+        let targets = ((sessions.body as? [[String: Any]]) ?? [])
+            .flatMap { ($0["windows"] as? [[String: Any]]) ?? [] }
+            .flatMap { ($0["panes"] as? [[String: Any]]) ?? [] }
+            .compactMap { $0["target"] as? String }
+        var largest = 0
+        for target in targets {
+            let encoded = try XCTUnwrap(target.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+            let output = try await channel.request(method: "GET", path: "/panes/\(encoded)/output?lines=1000")
+            XCTAssertEqual(output.status, 200)
+            let data = try JSONSerialization.data(withJSONObject: output.body, options: .fragmentsAllowed)
+            largest = max(largest, data.count)
+        }
+        if largest <= Noise.maxMessageLength {
+            throw XCTSkip("no pane output larger than one Noise message (largest \(largest) bytes)")
+        }
+        await channel.close()
+    }
+
+    func testMissingStreamRouteIsReported() async throws {
+        let channel = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: try await pairedDevice())
+        do {
+            _ = try await channel.openStream(path: "/missing/stream")
+            XCTFail("opened a missing route")
+        } catch NoiseChannelError.streamClosed(let reason) {
+            XCTAssertEqual(reason, "HTTP 404")
+        }
+        await channel.close()
     }
 
     func testServerDropsTheSessionOnReplay() async throws {
-        var connection = try await Connection.open(url: url, machineKey: machineKey, device: NoiseKeyPair())
-        let message = try connection.seal(id: 1, method: "GET", path: "/sessions")
-        try await connection.task.send(.data(message))
-        _ = try await connection.receive()
-        try await connection.task.send(.data(message))
-        await assertClosed(connection.task)
+        var raw = try await RawConnection.open(url: url, machineKey: machineKey)
+        let message = try raw.seal(#"{"type":"request","id":1,"method":"GET","path":"/sessions"}"#)
+        try await raw.task.send(.data(message))
+        _ = try await raw.task.receive()
+        try await raw.task.send(.data(message))
+        await assertClosed(raw.task)
     }
 
     func testServerDropsTheSessionOnTampering() async throws {
-        var connection = try await Connection.open(url: url, machineKey: machineKey, device: NoiseKeyPair())
-        var message = try connection.seal(id: 1, method: "GET", path: "/sessions")
+        var raw = try await RawConnection.open(url: url, machineKey: machineKey)
+        var message = try raw.seal(#"{"type":"request","id":1,"method":"GET","path":"/sessions"}"#)
         message[message.startIndex + 3] ^= 0x01
-        try await connection.task.send(.data(message))
-        await assertClosed(connection.task)
+        try await raw.task.send(.data(message))
+        await assertClosed(raw.task)
     }
 
     func testWrongMachineKeyFailsTheHandshake() async throws {
         do {
-            _ = try await Connection.open(url: url, machineKey: NoiseKeyPair().publicKey, device: NoiseKeyPair())
+            _ = try await NoiseChannel.connect(url: url, machineKey: NoiseKeyPair().publicKey, device: NoiseKeyPair())
             XCTFail("handshake succeeded against the wrong machine key")
         } catch {}
     }
@@ -79,39 +164,20 @@ final class NoiseLiveTests: XCTestCase {
     }
 }
 
-private struct Connection {
+private struct RawConnection {
     let task: URLSessionWebSocketTask
     var session: NoiseSession
 
-    static func open(url: URL, machineKey: Data, device: NoiseKeyPair) async throws -> Connection {
+    static func open(url: URL, machineKey: Data) async throws -> RawConnection {
         let task = URLSession.shared.webSocketTask(with: url)
         task.resume()
-        let initiator = try NoiseInitiator(localStatic: device, remoteStatic: machineKey)
+        let initiator = try NoiseInitiator(localStatic: NoiseKeyPair(), remoteStatic: machineKey)
         try await task.send(.data(initiator.writeMessage()))
         guard case .data(let reply) = try await task.receive() else { throw NoiseError.messageTooShort }
-        let (_, session) = try initiator.readMessage(reply)
-        return Connection(task: task, session: session)
+        return RawConnection(task: task, session: try initiator.readMessage(reply).session)
     }
 
-    mutating func seal(id: Int, method: String, path: String, body: [String: Any]? = nil) throws -> Data {
-        var request: [String: Any] = ["id": id, "method": method, "path": path]
-        request["body"] = body
-        return try session.encrypt(JSONSerialization.data(withJSONObject: request))
-    }
-
-    mutating func receive() async throws -> [String: Any] {
-        guard case .data(let message) = try await task.receive() else { throw NoiseError.messageTooShort }
-        return try JSONSerialization.jsonObject(with: session.decrypt(message)) as! [String: Any]
-    }
-
-    mutating func request(id: Int, method: String, path: String, body: [String: Any]? = nil) async throws -> [String: Any] {
-        try await task.send(.data(seal(id: id, method: method, path: path, body: body)))
-        let response = try await receive()
-        XCTAssertEqual(response["id"] as? Int, id)
-        return response
-    }
-
-    func close() {
-        task.cancel(with: .normalClosure, reason: nil)
+    mutating func seal(_ envelope: String) throws -> Data {
+        try session.encrypt(Data([1]) + Data(envelope.utf8))
     }
 }
