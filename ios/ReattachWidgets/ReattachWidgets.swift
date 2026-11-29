@@ -83,6 +83,8 @@ struct PermissionWidgetView: View {
                 } else {
                     Text("Unread panes: —").font(.caption).foregroundStyle(.secondary)
                 }
+                Spacer(minLength: 4)
+                updateStatus
             }
             if running > 0 {
                 Label("\(running) running", systemImage: "circle.fill")
@@ -91,23 +93,33 @@ struct PermissionWidgetView: View {
                     .foregroundStyle(.purple)
                     .lineLimit(1)
             }
-            Group {
-                if snapshot.updatedAt == nil {
-                    Text("Open the app to connect")
-                } else if snapshot.unavailable || snapshot.updatesUnavailable == true {
-                    Text("Could not update")
-                } else if let date = snapshot.updatedAt {
-                    Text("Updated \(Text(date, style: .relative)) ago")
-                }
+            if snapshot.updatedAt == nil {
+                Text("Open the app to connect")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
         }
         .containerBackground(.background, for: .widget)
         .widgetURL(snapshot.url)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("Open permission requests in Reattach"))
+    }
+
+    @ViewBuilder private var updateStatus: some View {
+        if let date = snapshot.updatedAt {
+            if snapshot.unavailable || snapshot.updatesUnavailable == true {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel(Text("Could not update"))
+            } else {
+                Text(date, style: .time)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
     }
 
     @ViewBuilder private func requestRows(limit: Int) -> some View {

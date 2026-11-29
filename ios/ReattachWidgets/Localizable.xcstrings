@@ -249,16 +249,6 @@
         }
       }
     },
-    "Updated %@ ago": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@前に更新"
-          }
-        }
-      }
-    },
     "%lld running": {
       "extractionState": "manual",
       "localizations": {
