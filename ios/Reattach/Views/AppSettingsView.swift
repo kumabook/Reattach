@@ -9,10 +9,34 @@ struct AppSettingsView: View {
     @AppStorage(PushNotificationPreference.permissionContentKey) private var permissionContent = true
     @State private var syncing = false
     @State private var failures: [String] = []
+    @State private var purchaseManager = PurchaseManager.shared
+    @State private var showUpgrade = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    if purchaseManager.isPro {
+                        Label(String(localized: "Purchased"), systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Button(String(localized: "Upgrade to Pro")) { showUpgrade = true }
+                    }
+                    Button {
+                        Task { await purchaseManager.restore() }
+                    } label: {
+                        HStack {
+                            Text(String(localized: "Restore Purchase"))
+                            if purchaseManager.isLoading { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(purchaseManager.isLoading)
+                } header: {
+                    Label(String(localized: "Reattach Pro"), systemImage: "star")
+                } footer: {
+                    Text("Unlimited servers and bookmarks, and replies from Apple Watch.")
+                }
+
                 Section {
                     Picker(String(localized: "Push notifications"), selection: $notificationMode) {
                         ForEach(PushNotificationPreference.allCases, id: \.rawValue) { mode in
@@ -54,6 +78,12 @@ struct AppSettingsView: View {
                 guard !Task.isCancelled else { return }
                 failures = result
                 syncing = false
+            }
+            .sheet(isPresented: $showUpgrade) { UpgradeView() }
+            .alert(String(localized: "Error"), isPresented: .constant(!showUpgrade && purchaseManager.errorMessage != nil)) {
+                Button(String(localized: "OK")) { purchaseManager.errorMessage = nil }
+            } message: {
+                Text(purchaseManager.errorMessage ?? "")
             }
             .navigationTitle(String(localized: "App Settings"))
             .navigationBarTitleDisplayMode(.inline)

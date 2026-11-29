@@ -2153,6 +2153,40 @@
         }
       }
     },
+    "Purchased": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchased"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購入済み"
+          }
+        }
+      }
+    },
+    "Unlimited servers and bookmarks, and replies from Apple Watch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited servers and bookmarks, and replies from Apple Watch."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーとブックマークが無制限になり、Apple Watch から応答できます。"
+          }
+        }
+      }
+    },
     "Purchase": {
       "extractionState": "manual",
       "localizations": {
