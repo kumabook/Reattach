@@ -5,6 +5,7 @@
 
 import Foundation
 import Observation
+import ReattachNoise
 
 struct ServerConfig: Codable, Identifiable, Equatable {
     var id: String { deviceId }
@@ -17,6 +18,25 @@ struct ServerConfig: Codable, Identifiable, Equatable {
     var cfAccessClientId: String?
     var cfAccessClientSecret: String?
     var synchronizeSelection: Bool? = nil
+    /// Set for servers reached through Reattach Relay, where `serverURL` is the relay's device URL.
+    var machineKey: String? = nil
+    var noisePrivateKey: String? = nil
+
+    struct Relay {
+        let url: URL
+        let machineKey: Data
+        let deviceKey: NoiseKeyPair
+    }
+
+    var relay: Relay? {
+        guard let machineKey, let noisePrivateKey, let url = URL(string: serverURL),
+              let key = Data(base64Encoded: machineKey), let privateKey = Data(base64Encoded: noisePrivateKey),
+              let deviceKey = try? NoiseKeyPair(privateKey: privateKey)
+        else { return nil }
+        return Relay(url: url, machineKey: key, deviceKey: deviceKey)
+    }
+
+    var isRelay: Bool { machineKey != nil }
 }
 
 @MainActor
@@ -111,6 +131,7 @@ class ServerConfigManager {
     }
 
     func removeServer(_ serverId: String) {
+        RelayConnections.shared.disconnect(serverId)
         servers.removeAll { $0.id == serverId }
         if activeServerId == serverId {
             activeServerId = servers.first?.id

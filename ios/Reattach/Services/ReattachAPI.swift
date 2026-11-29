@@ -5,6 +5,7 @@
 
 import Foundation
 import Observation
+import ReattachNoise
 
 enum AuthErrorType {
     case cloudflareExpired
@@ -229,7 +230,8 @@ class ReattachAPI {
         return response.output
     }
 
-    func makeSessionListWebSocket() throws -> URLSessionWebSocketTask {
+    func makeSessionListWebSocket() throws -> any PaneStreamSocket {
+        if let server, server.isRelay { return relayStream(server, path: "/sessions/stream") }
         guard var components = URLComponents(string: baseURL + "/sessions/stream") else {
             throw APIError.invalidURL
         }
@@ -244,8 +246,11 @@ class ReattachAPI {
         return session.webSocketTask(with: request)
     }
 
-    func makePaneWebSocket(target: String, lines: Int = 500, independent: Bool = false) throws -> URLSessionWebSocketTask {
+    func makePaneWebSocket(target: String, lines: Int = 500, independent: Bool = false) throws -> any PaneStreamSocket {
         let encodedTarget = target.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? target
+        if let server, server.isRelay {
+            return relayStream(server, path: "/panes/\(encodedTarget)/stream?lines=\(lines)&independent=\(independent)")
+        }
         guard var components = URLComponents(string: baseURL + "/panes/\(encodedTarget)/stream?lines=\(lines)&independent=\(independent)") else {
             throw APIError.invalidURL
         }
@@ -302,7 +307,42 @@ class ReattachAPI {
                                  permissionContent: PushNotificationPreference.includesPermissionContent)
     }
 
+    private func relayStream(_ server: ServerConfig, path: String) -> any PaneStreamSocket {
+        RelayStreamSocket { try await RelayConnections.shared.openStream(server, path: path) }
+    }
+
+    private func relayRequest(_ server: ServerConfig, path: String, method: String, body: Data?) async throws -> Data {
+        let response: NoiseResponse
+        do {
+            let object = try body.map { try JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) }
+            response = try await RelayConnections.shared.request(server, method: method, path: path, body: object)
+        } catch {
+            throw APIError.networkError(error)
+        }
+        switch response.status {
+        case 200...299:
+            isAuthenticated = true
+            authErrorType = nil
+            return response.bodyData
+        case 401, 403:
+            isAuthenticated = false
+            authErrorType = .deviceTokenInvalid
+            throw APIError.unauthorized(.deviceTokenInvalid)
+        default:
+            if let message = response.body as? String, !message.isEmpty {
+                throw APIError.serverError(message)
+            }
+            if let errorResponse = try? JSONDecoder().decode(ErrorResponse.self, from: response.bodyData) {
+                throw APIError.serverError(errorResponse.error)
+            }
+            throw APIError.serverError("HTTP \(response.status)")
+        }
+    }
+
     private func request<T: Encodable>(path: String, method: String, body: T? = nil) async throws -> Data {
+        if let server, server.isRelay {
+            return try await relayRequest(server, path: path, method: method, body: body.map { try JSONEncoder().encode($0) })
+        }
         guard let url = URL(string: baseURL + path) else {
             throw APIError.invalidURL
         }

@@ -11,6 +11,7 @@ struct ScannedServer: Identifiable {
     let id = UUID()
     let serverURL: String
     let setupToken: String
+    var relay: RelayPairing? = nil
 }
 
 struct QRScannerView: View {
@@ -102,8 +103,13 @@ struct QRScannerView: View {
                     serverName: $serverName,
                     cfAccessClientId: $cfAccessClientId,
                     cfAccessClientSecret: $cfAccessClientSecret,
+                    showsCloudflareAccess: server.relay == nil,
                     onRegister: {
                         scannedServer = nil
+                        if let relay = server.relay {
+                            registerRelayDevice(relay, setupToken: server.setupToken)
+                            return
+                        }
                         pendingServerURL = server.serverURL
                         pendingSetupToken = server.setupToken
                         registerDevice(serverURL: server.serverURL, setupToken: server.setupToken)
@@ -159,7 +165,36 @@ struct QRScannerView: View {
         }
 
         serverName = URL(string: baseURL)?.host ?? baseURL
+        if ["wss", "ws"].contains(components.scheme?.lowercased() ?? "") {
+            guard let relay = RelayPairing(components: components) else {
+                errorMessage = String(localized: "Invalid QR code format")
+                showError = true
+                return
+            }
+            scannedServer = ScannedServer(serverURL: relay.url.absoluteString, setupToken: setupToken, relay: relay)
+            return
+        }
         scannedServer = ScannedServer(serverURL: baseURL, setupToken: setupToken)
+    }
+
+    private func registerRelayDevice(_ relay: RelayPairing, setupToken: String) {
+        isRegistering = true
+        Task {
+            do {
+                let serverConfig = try await RelayConnections.shared.pair(
+                    relay, setupToken: setupToken, deviceName: UIDevice.current.name,
+                    serverName: serverName.isEmpty ? (relay.url.host ?? relay.url.absoluteString) : serverName)
+                ServerConfigManager.shared.addServer(serverConfig)
+                ServerConfigManager.shared.setActiveServer(serverConfig.id)
+                AppDelegate.shared?.setupNotifications()
+                AppDelegate.shared?.registerDeviceTokenWithServer()
+                dismiss()
+            } catch {
+                isRegistering = false
+                errorMessage = error.localizedDescription
+                showError = true
+            }
+        }
     }
 
     private func registerDevice(serverURL: String, setupToken: String) {
@@ -266,6 +301,7 @@ struct ServerConfirmView: View {
     @Binding var serverName: String
     @Binding var cfAccessClientId: String
     @Binding var cfAccessClientSecret: String
+    var showsCloudflareAccess = true
     let onRegister: () -> Void
     let onCancel: () -> Void
 
@@ -284,21 +320,23 @@ struct ServerConfirmView: View {
                     Text(String(localized: "Server"))
                 }
 
-                Section {
-                    Toggle(String(localized: "Use Service Token"), isOn: $showCloudflareFields)
+                if showsCloudflareAccess {
+                    Section {
+                        Toggle(String(localized: "Use Service Token"), isOn: $showCloudflareFields)
 
-                    if showCloudflareFields {
-                        TextField(String(localized: "Client ID"), text: $cfAccessClientId)
-                            .textContentType(.username)
-                            .autocapitalization(.none)
-                            .autocorrectionDisabled()
-                        SecureField(String(localized: "Client Secret"), text: $cfAccessClientSecret)
-                            .textContentType(.password)
+                        if showCloudflareFields {
+                            TextField(String(localized: "Client ID"), text: $cfAccessClientId)
+                                .textContentType(.username)
+                                .autocapitalization(.none)
+                                .autocorrectionDisabled()
+                            SecureField(String(localized: "Client Secret"), text: $cfAccessClientSecret)
+                                .textContentType(.password)
+                        }
+                    } header: {
+                        Text(String(localized: "Cloudflare Access"))
+                    } footer: {
+                        Text(String(localized: "Enable this if your server uses Cloudflare Access with Service Token authentication."))
                     }
-                } header: {
-                    Text(String(localized: "Cloudflare Access"))
-                } footer: {
-                    Text(String(localized: "Enable this if your server uses Cloudflare Access with Service Token authentication."))
                 }
 
                 Section {

@@ -4,7 +4,7 @@ import Observation
 @MainActor
 enum PermissionWidgetBridge {
     static func synchronize(_ manager: ServerConfigManager) {
-        let connections = manager.isDemoMode ? [] : manager.servers.map(connection)
+        let connections = manager.isDemoMode ? [] : manager.servers.filter { !$0.isRelay }.map(connection)
         PermissionWidgetStore.synchronize(connections)
         WatchServerSync.shared.update(connections)
     }

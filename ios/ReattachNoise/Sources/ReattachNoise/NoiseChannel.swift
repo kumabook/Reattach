@@ -10,6 +10,14 @@ public struct NoiseResponse {
     public let status: Int
     /// The route's JSON body, or a string when the body is not JSON.
     public let body: Any
+
+    public var bodyData: Data {
+        switch body {
+        case is NSNull: return Data()
+        case let text as String: return Data(text.utf8)
+        default: return (try? JSONSerialization.data(withJSONObject: body, options: .fragmentsAllowed)) ?? Data()
+        }
+    }
 }
 
 /// One WebSocket to reattachd carrying a Noise session, with requests and
@@ -31,10 +39,16 @@ public actor NoiseChannel {
     static let maxEnvelopeLength = 8 * 1024 * 1024
 
     public static func connect(url: URL, machineKey: Data, device: NoiseKeyPair,
-                               urlSession: URLSession = .shared) async throws -> NoiseChannel {
+                               urlSession: URLSession = .shared,
+                               timeout: Duration = .seconds(10)) async throws -> NoiseChannel {
         let task = urlSession.webSocketTask(with: url)
         task.maximumMessageSize = 1 << 20
         task.resume()
+        let watchdog = Task {
+            try await Task.sleep(for: timeout)
+            task.cancel(with: .goingAway, reason: nil)
+        }
+        defer { watchdog.cancel() }
         do {
             let initiator = try NoiseInitiator(localStatic: device, remoteStatic: machineKey)
             try await task.send(.data(initiator.writeMessage()))
@@ -88,13 +102,18 @@ public actor NoiseChannel {
         let id = takeID()
         let (messages, continuation) = AsyncThrowingStream<String, Error>.makeStream(bufferingPolicy: .unbounded)
         streams[id] = continuation
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            opening[id] = continuation
-            do {
-                try send(["type": "open", "stream": id, "path": path])
-            } catch {
-                opening.removeValue(forKey: id)?.resume(throwing: error)
+        do {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                opening[id] = continuation
+                do {
+                    try send(["type": "open", "stream": id, "path": path])
+                } catch {
+                    opening.removeValue(forKey: id)?.resume(throwing: error)
+                }
             }
+        } catch {
+            streams.removeValue(forKey: id)?.finish(throwing: error)
+            throw error
         }
         return NoiseStream(id: id, channel: self, messages: messages)
     }
@@ -104,8 +123,21 @@ public actor NoiseChannel {
     }
 
     func closeStream(_ stream: UInt64) {
-        guard streams.removeValue(forKey: stream) != nil else { return }
+        guard let continuation = streams.removeValue(forKey: stream) else { return }
+        continuation.finish()
         try? send(["type": "close", "stream": stream])
+    }
+
+    public var isClosed: Bool { failure != nil }
+
+    /// A WebSocket ping on the link to the relay or reattachd. The relay answers it without waking up.
+    public func ping() async throws {
+        if let failure { throw failure }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            task.sendPing { error in
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        }
     }
 
     public func close() {

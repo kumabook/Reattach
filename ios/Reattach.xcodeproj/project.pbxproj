@@ -17,6 +17,7 @@
 		9E6D549C1BBB676F21032EC1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2229689DC107DFD83BE4E178 /* Foundation.framework */; };
 		A1C0FFEE000000000000000C /* ReattachWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000002 /* ReattachWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C25790F00A58C5E3BCB1C920 /* ReattachWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = DAA9A1B1112375A6CA33F74D /* ReattachWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1C0FFEE0000000000000030 /* ReattachNoise in Frameworks */ = {isa = PBXBuildFile; productRef = A1C0FFEE0000000000000031 /* ReattachNoise */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -180,6 +181,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				67BA10B52F24E24E00C2E0DD /* StoreKit.framework in Frameworks */,
+				A1C0FFEE0000000000000030 /* ReattachNoise in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -334,6 +336,9 @@
 				6707592B2EEDBDE1004D3434 /* Reattach */,
 			);
 			name = Reattach;
+			packageProductDependencies = (
+				A1C0FFEE0000000000000031 /* ReattachNoise */,
+			);
 			productName = Reattach;
 			productReference = 670759292EEDBDE1004D3434 /* Reattach.app */;
 			productType = "com.apple.product-type.application";
@@ -453,6 +458,9 @@
 			);
 			mainGroup = 670759202EEDBDE1004D3434;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1C0FFEE0000000000000032 /* XCLocalSwiftPackageReference "ReattachNoise" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6707592A2EEDBDE1004D3434 /* Products */;
 			projectDirPath = "";
@@ -1116,6 +1124,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A1C0FFEE0000000000000032 /* XCLocalSwiftPackageReference "ReattachNoise" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ReattachNoise;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1C0FFEE0000000000000031 /* ReattachNoise */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReattachNoise;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 670759212EEDBDE1004D3434 /* Project object */;
 }

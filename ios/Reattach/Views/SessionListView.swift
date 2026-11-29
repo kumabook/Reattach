@@ -888,7 +888,7 @@ class SessionListViewModel {
                         }
                     }
                 } onCancel: {
-                    socket.cancel(with: .goingAway, reason: nil)
+                    Task { @MainActor in socket.cancel(with: .goingAway, reason: nil) }
                 }
             } catch {
                 guard !Task.isCancelled else { return }
