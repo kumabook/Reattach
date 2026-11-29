@@ -134,6 +134,7 @@ struct SessionListView: View {
     @State private var keyboardVisible = false
     @State private var showServerList = false
     @State private var showServerSettings = false
+    @State private var showAppSettings = false
     @State private var configManager = ServerConfigManager.shared
     @State private var paneToDelete: Pane?
 
@@ -192,6 +193,7 @@ struct SessionListView: View {
         .sheet(isPresented: $showServerList) {
             ServerListView()
         }
+        .sheet(isPresented: $showAppSettings) { AppSettingsView() }
         .sheet(isPresented: $showServerSettings) {
             if let server = configManager.activeServer {
                 NavigationStack {
@@ -305,6 +307,10 @@ struct SessionListView: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         settingsButton
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(String(localized: "App Settings"), systemImage: "gearshape") { showAppSettings = true }
+                            .accessibilityIdentifier("mainAppSettings")
                     }
                     ToolbarItem(placement: .topBarTrailing) { permissionMenu }
                 }
@@ -556,7 +562,7 @@ struct SessionListView: View {
     private func presentPermissionInboxIfNeeded() {
         guard scenePhase == .active else { return }
         let blocked = showingCreateSheet || isCreatingWindow || showingWindowDestinations
-            || showServerList || showServerSettings || paneToDelete != nil
+            || showServerList || showServerSettings || showAppSettings || paneToDelete != nil
             || viewModel.showError || pendingNavigationID != nil || keyboardVisible || hasPresentedModal
         let hasEntries = !permissionStatus.entries.isEmpty
         if PermissionWidgetRoute.shared.pending, !blocked, hasEntries {
@@ -598,7 +604,7 @@ struct SessionListView: View {
             Button {
                 showServerSettings = true
             } label: {
-                Label(String(localized: "Server Settings"), systemImage: "server.rack")
+                Label(String(localized: "Server Settings"), systemImage: "desktopcomputer")
                     .labelStyle(.iconOnly)
             }
             .accessibilityIdentifier("currentServerSettings")

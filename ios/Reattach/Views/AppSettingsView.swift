@@ -87,7 +87,7 @@ struct AppSettingsView: View {
             }
             .navigationTitle(String(localized: "App Settings"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(localized: "Done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(String(localized: "Close"), systemImage: "xmark") { dismiss() } } }
         }
     }
 }

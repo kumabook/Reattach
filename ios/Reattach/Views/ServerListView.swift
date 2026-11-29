@@ -34,10 +34,8 @@ struct ServerListView: View {
                     Button(String(localized: "App Settings"), systemImage: "gearshape") { showAppSettings = true }
                         .accessibilityIdentifier("appSettings")
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Done")) {
-                        dismiss()
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Close"), systemImage: "xmark") { dismiss() }
                 }
             }
             .sheet(isPresented: $showAppSettings) { AppSettingsView() }
