@@ -228,6 +228,7 @@ struct DirectInputTextViewRepresentable: UIViewRepresentable {
     var keyboardFocusRequest: UUID? = nil
     var isInputEnabled = true
     var showsAccessoryKeys = true
+    var onCommands: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
@@ -265,6 +266,7 @@ struct DirectInputTextViewRepresentable: UIViewRepresentable {
 
         textView.isEditable = isInputEnabled
         textView.showsAccessoryKeys = showsAccessoryKeys
+        textView.onCommands = onCommands
         textView.requestKeyboardFocus()
         return textView
     }
@@ -272,6 +274,7 @@ struct DirectInputTextViewRepresentable: UIViewRepresentable {
     func updateUIView(_ textView: TerminalInputTextView, context: Context) {
         textView.keyboardFocusAllowed = keyboardFocusAllowed
         textView.showsAccessoryKeys = showsAccessoryKeys
+        textView.onCommands = onCommands
         let wasEnabled = textView.isEditable
         textView.isEditable = isInputEnabled
         if isInputEnabled && !wasEnabled { textView.requestKeyboardFocus() }
@@ -452,6 +455,7 @@ enum DirectInputKeyMapper {
 final class TerminalInputTextView: UITextView {
     var onKey: ((_ key: String, _ modifiers: [String]) -> Void)?
     var onCompositionEnded: (() -> Void)?
+    var onCommands: (() -> Void)?
 
     /// Set from the accessory bar's Ctrl key; applies to the next key or character.
     var controlLatched = false {
@@ -473,6 +477,7 @@ final class TerminalInputTextView: UITextView {
                 }
                 bar.onText = { [weak self] text in self?.insertText(text) }
                 bar.onControl = { [weak self] in self?.controlLatched.toggle() }
+                bar.onCommands = { [weak self] in self?.onCommands?() }
                 accessoryBar = bar
                 inputAccessoryView = bar
             } else {
@@ -622,6 +627,7 @@ final class TerminalAccessoryBar: UIInputView {
     var onKey: ((String) -> Void)?
     var onText: ((String) -> Void)?
     var onControl: (() -> Void)?
+    var onCommands: (() -> Void)?
 
     private let controlButton = UIButton(configuration: .gray())
 
@@ -633,6 +639,11 @@ final class TerminalAccessoryBar: UIInputView {
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
 
+        let commands = button(title: nil, label: String(localized: "Saved Commands")) { [weak self] in self?.onCommands?() }
+        commands.configuration?.image = UIImage(systemName: "bookmark.fill")
+        commands.configuration?.baseForegroundColor = .systemPurple
+        commands.accessibilityIdentifier = "accessoryCommands"
+        stack.addArrangedSubview(commands)
         stack.addArrangedSubview(button(title: "esc", label: String(localized: "Escape")) { [weak self] in self?.onKey?("escape") })
         controlButton.configuration?.title = "ctrl"
         controlButton.accessibilityLabel = String(localized: "Control")

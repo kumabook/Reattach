@@ -716,6 +716,8 @@ struct PaneDetailView: View {
                     .keyboardShortcut("0", modifiers: .command)
                 Button(String(localized: "Switch Input Mode")) { composeEnabled.toggle() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button(String(localized: "Saved Commands")) { showCommandPicker = true }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
             }
             .hidden()
 
@@ -820,7 +822,8 @@ struct PaneDetailView: View {
                         onCompositionChanged: { isDirectCompositionActive = $0 },
                         keyboardFocusRequest: keyboardFocusRequest,
                         isInputEnabled: viewModel.isStreamConnected,
-                        showsAccessoryKeys: !hardwareKeyboardConnected || StoreScreenshot.isActive
+                        showsAccessoryKeys: !hardwareKeyboardConnected || StoreScreenshot.isActive,
+                        onCommands: { showCommandPicker = true }
                     )
                     .frame(width: frame.width, height: frame.height)
                     .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 6))
@@ -1051,13 +1054,15 @@ struct PaneDetailView: View {
         .sheet(isPresented: $showCommandPicker) {
             CommandPickerView(
                 onCommandSelected: { command in
+                    viewModel.flushDirectInput()
                     Task {
                         await viewModel.sendInput(command)
                     }
                 },
-                onCommandInsert: { command in
+                // Direct input has no draft to insert into.
+                onCommandInsert: composeEnabled ? { command in
                     inputText = command
-                },
+                } : nil,
                 onEditCommands: {
                     showCommandPicker = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
