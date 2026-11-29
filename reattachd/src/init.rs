@@ -21,6 +21,7 @@ pub fn saved_server_url(data_dir: &Path) -> Option<String> {
 
 pub struct InitOptions {
     pub url: Option<String>,
+    pub relay: Option<String>,
     pub service: bool,
     pub hooks: bool,
     pub yes: bool,
@@ -29,6 +30,7 @@ pub struct InitOptions {
 enum Connection {
     Tailscale { hostname: String, ipv4: String },
     Url(String),
+    Relay { url: String, pairing_url: String },
 }
 
 impl Connection {
@@ -36,20 +38,30 @@ impl Connection {
         match self {
             Connection::Tailscale { hostname, .. } => format!("https://{}:{}", hostname, port),
             Connection::Url(url) => url.trim_end_matches('/').to_string(),
+            Connection::Relay { pairing_url, .. } => pairing_url.clone(),
         }
     }
 
     fn daemon_args(&self) -> Vec<String> {
         match self {
             Connection::Tailscale { .. } => vec!["--tailscale".into()],
-            Connection::Url(_) => vec![],
+            Connection::Url(_) | Connection::Relay { .. } => vec![],
         }
     }
 
     fn local_addr(&self, port: u16) -> String {
         match self {
             Connection::Tailscale { ipv4, .. } => format!("{}:{}", ipv4, port),
-            Connection::Url(_) => format!("{}:{}", crate::DEFAULT_BIND_ADDR, port),
+            Connection::Url(_) | Connection::Relay { .. } => {
+                format!("{}:{}", crate::DEFAULT_BIND_ADDR, port)
+            }
+        }
+    }
+
+    fn relay_url(&self) -> Option<&str> {
+        match self {
+            Connection::Relay { url, .. } => Some(url),
+            _ => None,
         }
     }
 }
@@ -67,7 +79,8 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
     }
 
     step("Connection");
-    let connection = match detect_connection(options.url, &data_dir) {
+    let previous_relay = crate::relay::configured_url(&data_dir);
+    let connection = match detect_connection(options.url, options.relay, &data_dir) {
         Ok(connection) => connection,
         Err(message) => {
             eprintln!("\n{}", message);
@@ -81,6 +94,10 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
     {
         warn(&format!("Could not save the server URL: {}", e));
     }
+    if let Err(e) = crate::relay::save_url(&data_dir, connection.relay_url()) {
+        warn(&format!("Could not save the relay URL: {}", e));
+    }
+    let relay_changed = previous_relay.as_deref() != connection.relay_url();
 
     step("Background service");
     if !options.service {
@@ -91,7 +108,11 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
             .join(" ");
         println!("    Start it yourself with: {}", command);
     } else if is_listening(&connection.local_addr(port)) {
-        done("reattachd is already running");
+        if relay_changed {
+            warn("reattachd is already running. Restart it to apply the relay setting.");
+        } else {
+            done("reattachd is already running");
+        }
     } else {
         match install_service(&connection) {
             Ok(summary) => done(&summary),
@@ -127,7 +148,9 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
         if options.yes || confirm("Connect Reattach for Mac on this computer too?", true) {
             let local_url = match &connection {
                 Connection::Tailscale { .. } => server_url.clone(),
-                Connection::Url(_) => format!("http://127.0.0.1:{}", port),
+                Connection::Url(_) | Connection::Relay { .. } => {
+                    format!("http://127.0.0.1:{}", port)
+                }
             };
             match pair_mac_app(&data_dir, &app, &local_url).await {
                 Ok(()) => done("connected"),
@@ -148,7 +171,7 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
         .generate_setup_token(false, chrono::Duration::minutes(10))
         .await;
     crate::print_setup_qr(
-        &format!("{}?setup_token={}", server_url, token),
+        &crate::setup_url(&server_url, &token),
         &crate::token_note_from_expires("10m", false),
     );
     println!("\n  Open Reattach on your iPhone and tap \"Scan QR Code to Connect\".");
@@ -216,7 +239,21 @@ fn percent_encode(s: &str) -> String {
         .collect()
 }
 
-fn detect_connection(url: Option<String>, data_dir: &Path) -> Result<Connection, String> {
+fn detect_connection(
+    url: Option<String>,
+    relay: Option<String>,
+    data_dir: &Path,
+) -> Result<Connection, String> {
+    if let Some(relay) = relay {
+        let url = crate::relay::validate_url(&relay)?;
+        std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
+        let key = crate::noise::load_or_create_key(data_dir)
+            .map_err(|e| format!("Could not create the encryption key: {}", e))?;
+        let identity = crate::relay::load_or_create_identity(data_dir)
+            .map_err(|e| format!("Could not create the relay identity: {}", e))?;
+        let pairing_url = crate::relay::pairing_url(&url, &identity, &key.public);
+        return Ok(Connection::Relay { url, pairing_url });
+    }
     if let Some(url) = url {
         if !url.starts_with("https://") {
             return Err("--url must start with https:// so the app can connect securely.".into());
@@ -492,9 +529,48 @@ mod tests {
     #[test]
     fn urls_must_use_https() {
         let dir = std::env::temp_dir();
-        assert!(detect_connection(Some("http://host".into()), &dir).is_err());
-        let connection = detect_connection(Some("https://host/".into()), &dir).unwrap();
+        assert!(detect_connection(Some("http://host".into()), None, &dir).is_err());
+        let connection = detect_connection(Some("https://host/".into()), None, &dir).unwrap();
         assert_eq!(connection.server_url(8787), "https://host");
         assert!(connection.daemon_args().is_empty());
+    }
+
+    #[test]
+    fn relay_setup_pairs_through_the_relay_with_the_machine_key() {
+        let dir = std::env::temp_dir().join(format!("reattach-relay-{}", uuid::Uuid::new_v4()));
+        assert!(detect_connection(None, Some("https://relay".into()), &dir).is_err());
+        let connection =
+            detect_connection(None, Some("wss://relay.example/".into()), &dir).unwrap();
+        let identity = crate::relay::load_or_create_identity(&dir).unwrap();
+        let key = crate::noise::load_or_create_key(&dir).unwrap();
+        let pairing = connection.server_url(8787);
+        assert_eq!(
+            pairing,
+            format!(
+                "wss://relay.example/machines/{}/devices?key={}",
+                identity.machine_id,
+                base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, key.public)
+            )
+        );
+        assert_eq!(connection.relay_url(), Some("wss://relay.example"));
+        assert!(connection.daemon_args().is_empty());
+        assert_eq!(
+            crate::setup_url(&pairing, "token"),
+            format!("{}&setup_token=token", pairing)
+        );
+        assert_eq!(crate::setup_url("https://host", "token"), "https://host?setup_token=token");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_saved_relay_url_is_cleared_when_init_chooses_another_connection() {
+        let dir = std::env::temp_dir().join(format!("reattach-relay-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::relay::save_url(&dir, Some("wss://relay.example")).unwrap();
+        assert!(std::fs::read_to_string(dir.join("relay_url")).is_ok());
+        crate::relay::save_url(&dir, None).unwrap();
+        crate::relay::save_url(&dir, None).unwrap();
+        assert!(!dir.join("relay_url").exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

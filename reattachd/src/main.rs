@@ -61,6 +61,10 @@ enum Commands {
         /// Tailscale is detected automatically when omitted.
         #[arg(long)]
         url: Option<String>,
+        /// Connect through Reattach Relay at this wss:// URL instead. The relay only forwards
+        /// end-to-end encrypted traffic, so this computer needs no inbound connection.
+        #[arg(long, conflicts_with = "url")]
+        relay: Option<String>,
         /// Do not install the background service
         #[arg(long)]
         no_service: bool,
@@ -328,6 +332,7 @@ async fn main() {
     match cli.command {
         Some(Commands::Init {
             url,
+            relay,
             no_service,
             no_hooks,
             yes,
@@ -336,6 +341,7 @@ async fn main() {
                 data_dir,
                 init::InitOptions {
                     url,
+                    relay,
                     service: !no_service,
                     hooks: !no_hooks,
                     yes,
@@ -455,6 +461,11 @@ fn configured_port() -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
+fn setup_url(url: &str, token: &str) -> String {
+    let separator = if url.contains('?') { '&' } else { '?' };
+    format!("{}{}setup_token={}", url, separator, token)
+}
+
 fn print_setup_qr(setup_url: &str, token_note: &str) {
     use qrcode::QrCode;
     let code = QrCode::new(setup_url).expect("Failed to generate QR code");
@@ -499,7 +510,7 @@ async fn run_setup_mode(
         .expect("Failed to initialize auth service");
 
     let setup_token = auth_service.generate_setup_token(reusable, duration).await;
-    let setup_url = format!("{}?setup_token={}", url, setup_token);
+    let setup_url = setup_url(&url, &setup_token);
 
     print_setup_qr(&setup_url, &token_note_from_expires(&expires, reusable));
     println!("  Make sure reattachd daemon is running.\n");
@@ -1088,7 +1099,7 @@ async fn run_daemon(
                 chrono::Duration::minutes(10)
             });
             let setup_token = auth_service.generate_setup_token(false, duration).await;
-            let setup_url = format!("{}?setup_token={}", url, setup_token);
+            let setup_url = setup_url(&url, &setup_token);
             print_setup_qr(&setup_url, &token_note_from_expires(&expires, false));
             println!();
         } else {
@@ -1185,14 +1196,16 @@ async fn run_daemon(
         base_routes.merge(register_routes)
     };
 
-    let app = if std::env::var_os("REATTACHD_NOISE").is_some() {
+    let local_noise = std::env::var_os("REATTACHD_NOISE").is_some();
+    let relay_url = relay::configured_url(&data_dir);
+    let app = if local_noise || relay_url.is_some() {
         let key = noise::load_or_create_key(&data_dir).expect("Failed to load the Noise key");
         tracing::info!(
-            "Noise endpoint enabled at /noise (machine key {})",
+            "Noise enabled (machine key {})",
             base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &key.public)
         );
         let endpoint = noise::Endpoint::new(key, app.clone(), auth_service.clone());
-        if let Ok(relay_url) = std::env::var("REATTACHD_RELAY_URL") {
+        if let Some(relay_url) = relay_url {
             let identity =
                 relay::load_or_create_identity(&data_dir).expect("Failed to load the relay identity");
             tracing::info!(
@@ -1201,7 +1214,12 @@ async fn run_daemon(
             );
             relay::spawn(relay_url, identity, endpoint.clone());
         }
-        app.merge(noise::router(endpoint))
+        if local_noise {
+            tracing::info!("Noise endpoint enabled at /noise");
+            app.merge(noise::router(endpoint))
+        } else {
+            app
+        }
     } else {
         app
     };

@@ -26,6 +26,45 @@ const QUEUE_LEN: usize = 64;
 const MAX_CONNECTIONS: usize = 32;
 const PING_INTERVAL: Duration = Duration::from_secs(30);
 const IDENTITY_FILE: &str = "relay_identity.json";
+const URL_FILE: &str = "relay_url";
+
+/// The relay `reattachd init --relay` chose; `REATTACHD_RELAY_URL` overrides it.
+pub fn configured_url(data_dir: &Path) -> Option<String> {
+    std::env::var("REATTACHD_RELAY_URL")
+        .ok()
+        .or_else(|| std::fs::read_to_string(data_dir.join(URL_FILE)).ok())
+        .map(|url| url.trim().trim_end_matches('/').to_string())
+        .filter(|url| !url.is_empty())
+}
+
+pub fn save_url(data_dir: &Path, relay_url: Option<&str>) -> io::Result<()> {
+    let path = data_dir.join(URL_FILE);
+    match relay_url {
+        Some(url) => std::fs::write(path, url),
+        None => match std::fs::remove_file(path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        },
+    }
+}
+
+pub fn validate_url(relay_url: &str) -> Result<String, String> {
+    let url = relay_url.trim_end_matches('/');
+    let local = ["ws://127.0.0.1", "ws://localhost"]
+        .iter()
+        .any(|prefix| url.starts_with(prefix));
+    if url.starts_with("wss://") || local {
+        Ok(url.to_string())
+    } else {
+        Err("--relay must start with wss://".into())
+    }
+}
+
+/// What the pairing QR carries: where devices connect, plus the machine's Noise key,
+/// which the relay never sees in the clear and devices use to authenticate this computer.
+pub fn pairing_url(relay_url: &str, identity: &Identity, machine_key: &[u8]) -> String {
+    format!("{}?key={}", device_url(relay_url, identity), BASE64URL.encode(machine_key))
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Identity {
