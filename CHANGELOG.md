@@ -1,6 +1,14 @@
 # Changelog
 
-## 2.1.1 — Daemon release in preparation
+## 2.1.1 — Daemon release in preparation; iOS and watchOS 2.1.1 in preparation
+
+### iOS and watchOS
+
+- Apple Watch accepts the Reattach Pro purchase state sent by the iPhone app. Its own App Store entitlements can lag behind a purchase made on iPhone, which left replies locked.
+- App Settings shows whether Reattach Pro is purchased, with upgrade and restore purchase.
+- App Settings opens from the main screen instead of the server list. Server settings use a desktop icon, and close without saving when opened from the main screen.
+- Sheet buttons (close, cancel, save, create) are icons, so they join the toolbar side bar on iPhone Duo instead of staying behind as text.
+- Widgets show the last update time on the unread row instead of a relative time that ticks.
 
 ### Daemon
 
