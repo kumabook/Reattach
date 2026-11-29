@@ -5,6 +5,7 @@ mod attention;
 mod auth;
 mod init;
 mod noise;
+mod relay;
 mod codex_attention;
 mod notification_content;
 mod permission_prompt;
@@ -1190,8 +1191,17 @@ async fn run_daemon(
             "Noise endpoint enabled at /noise (machine key {})",
             base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &key.public)
         );
-        app.clone()
-            .merge(noise::router(key, app, auth_service.clone()))
+        let endpoint = noise::Endpoint::new(key, app.clone(), auth_service.clone());
+        if let Ok(relay_url) = std::env::var("REATTACHD_RELAY_URL") {
+            let identity =
+                relay::load_or_create_identity(&data_dir).expect("Failed to load the relay identity");
+            tracing::info!(
+                "Relay enabled: devices connect to {}",
+                relay::device_url(&relay_url, &identity)
+            );
+            relay::spawn(relay_url, identity, endpoint.clone());
+        }
+        app.merge(noise::router(endpoint))
     } else {
         app
     };

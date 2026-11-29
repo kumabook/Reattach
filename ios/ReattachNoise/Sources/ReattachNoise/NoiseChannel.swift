@@ -33,7 +33,7 @@ public actor NoiseChannel {
     public static func connect(url: URL, machineKey: Data, device: NoiseKeyPair,
                                urlSession: URLSession = .shared) async throws -> NoiseChannel {
         let task = urlSession.webSocketTask(with: url)
-        task.maximumMessageSize = Noise.maxMessageLength
+        task.maximumMessageSize = 1 << 20
         task.resume()
         do {
             let initiator = try NoiseInitiator(localStatic: device, remoteStatic: machineKey)

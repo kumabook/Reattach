@@ -233,10 +233,25 @@ struct NoiseState {
     auth: SharedAuthService,
 }
 
-pub fn router(key: MachineKey, app: Router, auth: SharedAuthService) -> Router {
+/// Serves Noise sessions from any frame transport: a direct WebSocket on `/noise`, or connections relayed through Reattach Relay.
+#[derive(Clone)]
+pub struct Endpoint(Arc<NoiseState>);
+
+impl Endpoint {
+    pub fn new(key: MachineKey, app: Router, auth: SharedAuthService) -> Self {
+        Self(Arc::new(NoiseState { key, app, auth }))
+    }
+
+    /// Runs one session. Ends when `inbound` closes or the session fails; dropping `outbound` tells the transport to close.
+    pub async fn serve(&self, inbound: mpsc::Receiver<Vec<u8>>, outbound: mpsc::Sender<Vec<u8>>) {
+        serve(inbound, outbound, self.0.clone()).await
+    }
+}
+
+pub fn router(endpoint: Endpoint) -> Router {
     Router::new()
         .route("/noise", get(upgrade))
-        .with_state(Arc::new(NoiseState { key, app, auth }))
+        .with_state(endpoint)
 }
 
 pub enum Peer {
@@ -253,23 +268,52 @@ pub async fn identify(auth: &AuthService, device_key: &str) -> Peer {
     }
 }
 
-async fn upgrade(ws: WebSocketUpgrade, State(state): State<Arc<NoiseState>>) -> Response {
+async fn upgrade(ws: WebSocketUpgrade, State(endpoint): State<Endpoint>) -> Response {
     ws.max_message_size(MAX_MESSAGE)
-        .on_upgrade(move |socket| serve(socket, state))
+        .on_upgrade(move |socket| serve_socket(socket, endpoint))
+}
+
+async fn serve_socket(socket: WebSocket, endpoint: Endpoint) {
+    let (mut sink, mut source) = socket.split();
+    let (inbound, inbox) = mpsc::channel::<Vec<u8>>(QUEUE_LEN);
+    let (outbound, mut outbox) = mpsc::channel::<Vec<u8>>(QUEUE_LEN);
+    let writer = tokio::spawn(async move {
+        while let Some(frame) = outbox.recv().await {
+            if sink.send(Message::Binary(frame.into())).await.is_err() {
+                break;
+            }
+        }
+        let _ = sink.close().await;
+    });
+    let reader = async move {
+        while let Some(Ok(message)) = source.next().await {
+            match message {
+                Message::Binary(bytes) => {
+                    if inbound.send(bytes.to_vec()).await.is_err() {
+                        break;
+                    }
+                }
+                Message::Ping(_) | Message::Pong(_) => {}
+                Message::Text(_) | Message::Close(_) => break,
+            }
+        }
+    };
+    tokio::select! {
+        _ = reader => {}
+        _ = endpoint.serve(inbox, outbound) => {}
+    }
+    let _ = writer.await;
 }
 
 async fn send_sealed(
-    socket: &mut WebSocket,
+    outbound: &mpsc::Sender<Vec<u8>>,
     session: &mut Session,
     message: &ServerMessage,
 ) -> Result<(), ()> {
     let envelope = serde_json::to_vec(message).expect("serializable message");
     let frames = session.seal(&envelope).map_err(|_| ())?;
     for frame in frames {
-        socket
-            .send(Message::Binary(frame.into()))
-            .await
-            .map_err(|_| ())?;
+        outbound.send(frame).await.map_err(|_| ())?;
     }
     Ok(())
 }
@@ -278,8 +322,12 @@ fn valid_path(path: &str) -> bool {
     path.starts_with('/') && !path.starts_with("/noise")
 }
 
-async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
-    let Some(Ok(Message::Binary(first))) = socket.recv().await else {
+async fn serve(
+    mut inbound: mpsc::Receiver<Vec<u8>>,
+    outbound: mpsc::Sender<Vec<u8>>,
+    state: Arc<NoiseState>,
+) {
+    let Some(first) = inbound.recv().await else {
         return;
     };
     let accepted = match accept(&state.key, &first) {
@@ -290,11 +338,7 @@ async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
         }
     };
     let mut peer = identify(&state.auth, &accepted.device_key).await;
-    if socket
-        .send(Message::Binary(accepted.reply.into()))
-        .await
-        .is_err()
-    {
+    if outbound.send(accepted.reply).await.is_err() {
         return;
     }
     let mut session = accepted.session;
@@ -305,12 +349,8 @@ async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
 
     loop {
         let reply = tokio::select! {
-            message = socket.recv() => {
-                let ciphertext = match message {
-                    Some(Ok(Message::Binary(bytes))) => bytes,
-                    Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
-                    _ => break,
-                };
+            ciphertext = inbound.recv() => {
+                let Some(ciphertext) = ciphertext else { break };
                 let Ok(frame) = session.decrypt(&ciphertext) else {
                     tracing::warn!("Dropping Noise session: a message failed to decrypt");
                     break;
@@ -368,7 +408,7 @@ async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
             }
         };
         if let Some(reply) = reply {
-            if send_sealed(&mut socket, &mut session, &reply).await.is_err() {
+            if send_sealed(&outbound, &mut session, &reply).await.is_err() {
                 break;
             }
         }
