@@ -20,8 +20,12 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate, WCSessionDelegate
     }
 
     private func receive(_ context: [String: Any]) {
-        guard let data = context["connections"] as? Data else { return }
-        Task { @MainActor in WatchStore.shared.replaceConnections(with: data) }
+        let phonePro = context["pro"] as? Bool
+        let data = context["connections"] as? Data
+        Task { @MainActor in
+            if let phonePro { WatchPro.shared.setPhonePro(phonePro) }
+            if let data { WatchStore.shared.replaceConnections(with: data) }
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async

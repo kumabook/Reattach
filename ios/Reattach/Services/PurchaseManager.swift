@@ -12,7 +12,9 @@ import Observation
 class PurchaseManager {
     static let shared = PurchaseManager()
 
-    private(set) var isPurchased: Bool = false
+    private(set) var isPurchased: Bool = false {
+        didSet { WatchServerSync.shared.updatePro(isPurchased) }
+    }
     private(set) var isLoading: Bool = false
     var errorMessage: String?
 
