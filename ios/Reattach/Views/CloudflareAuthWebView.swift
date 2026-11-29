@@ -32,7 +32,7 @@ struct CloudflareAuthWebView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) {
+                    Button(String(localized: "Cancel"), systemImage: "xmark") {
                         isPresented = false
                     }
                 }

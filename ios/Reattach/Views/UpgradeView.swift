@@ -23,7 +23,7 @@ struct UpgradeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Close")) {
+                    Button(String(localized: "Close"), systemImage: "xmark") {
                         dismiss()
                     }
                 }

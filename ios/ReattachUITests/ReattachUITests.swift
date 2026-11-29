@@ -26,11 +26,8 @@ final class ReattachUITests: XCTestCase {
         app.launchArguments = ["-demo_mode", "YES", "-autoOpenPermissionInbox", "NO",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        let servers = app.buttons["serverList"]
-        XCTAssertTrue(servers.waitForExistence(timeout: 10))
-        servers.tap()
-        let settings = app.buttons["appSettings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        let settings = app.buttons["mainAppSettings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
         XCTAssertFalse(app.switches["autoOpenPermissionInbox"].exists)
         settings.tap()
         XCTAssertTrue(app.navigationBars["App Settings"].waitForExistence(timeout: 5))

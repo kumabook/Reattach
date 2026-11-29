@@ -84,7 +84,7 @@ struct QRScannerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) {
+                    Button(String(localized: "Cancel"), systemImage: "xmark") {
                         dismiss()
                     }
                 }
@@ -347,7 +347,7 @@ struct CloudflareAuthView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) {
+                    Button(String(localized: "Cancel"), systemImage: "xmark") {
                         onCancel()
                     }
                 }

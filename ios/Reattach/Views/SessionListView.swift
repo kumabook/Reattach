@@ -197,7 +197,7 @@ struct SessionListView: View {
         .sheet(isPresented: $showServerSettings) {
             if let server = configManager.activeServer {
                 NavigationStack {
-                    ServerDetailView(server: server)
+                    ServerDetailView(server: server, showsClose: true)
                 }
             }
         }

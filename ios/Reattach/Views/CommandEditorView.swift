@@ -49,7 +49,7 @@ struct CommandEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Done")) {
+                    Button(String(localized: "Done"), systemImage: "xmark") {
                         dismiss()
                     }
                 }
@@ -135,12 +135,12 @@ struct CommandFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) {
+                    Button(String(localized: "Cancel"), systemImage: "xmark") {
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Save")) {
+                    Button(String(localized: "Save"), systemImage: "checkmark") {
                         save()
                         dismiss()
                     }
@@ -220,11 +220,11 @@ struct CommandPickerView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if isReordering {
-                        Button(String(localized: "Done")) {
+                        Button(String(localized: "Done"), systemImage: "checkmark") {
                             isReordering = false
                         }
                     } else {
-                        Button(String(localized: "Cancel")) {
+                        Button(String(localized: "Cancel"), systemImage: "xmark") {
                             dismiss()
                         }
                     }
@@ -401,12 +401,12 @@ struct SaveFromHistoryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) {
+                    Button(String(localized: "Cancel"), systemImage: "xmark") {
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Save")) {
+                    Button(String(localized: "Save"), systemImage: "checkmark") {
                         if commandManager.canAddCommand {
                             let newCommand = SavedCommand(
                                 label: label.trimmingCharacters(in: .whitespaces),

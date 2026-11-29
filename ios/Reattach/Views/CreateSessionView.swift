@@ -35,12 +35,12 @@ struct CreateSessionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) {
+                    Button(String(localized: "Cancel"), systemImage: "xmark") {
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Create")) {
+                    Button(String(localized: "Create"), systemImage: "checkmark") {
                         Task {
                             isCreating = true
                             defer { isCreating = false }

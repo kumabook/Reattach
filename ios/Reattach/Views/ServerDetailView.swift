@@ -10,6 +10,8 @@ struct ServerDetailView: View {
     @State private var configManager = ServerConfigManager.shared
 
     let server: ServerConfig
+    /// Presented as a sheet rather than pushed, so there is no back button to leave without saving.
+    var showsClose = false
 
     @State private var serverName: String = ""
     @State private var cfAccessClientId: String = ""
@@ -65,8 +67,13 @@ struct ServerDetailView: View {
         .navigationTitle(String(localized: "Server Settings"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if showsClose {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "Close"), systemImage: "xmark") { dismiss() }
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
-                Button(String(localized: "Save")) {
+                Button(String(localized: "Save"), systemImage: "checkmark") {
                     saveChanges()
                     dismiss()
                 }
