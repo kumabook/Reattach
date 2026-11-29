@@ -2,7 +2,9 @@
 //!
 //! A device opens a WebSocket to `/noise`, runs the IK handshake against the
 //! machine's static key, then sends encrypted JSON requests that are replayed
-//! against the regular HTTP routes. Enabled only when `REATTACHD_NOISE` is set.
+//! against the regular HTTP routes. The device is identified by its Noise static
+//! key: an unknown key may only call `POST /register`, which binds the key to the
+//! new device. Enabled only when `REATTACHD_NOISE` is set.
 
 use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -20,8 +22,11 @@ use axum::{
     routing::get,
     Router,
 };
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use serde::{Deserialize, Serialize};
 use tower::ServiceExt;
+
+use crate::auth::{AuthService, SharedAuthService};
 
 pub const PATTERN: &str = "Noise_IK_25519_ChaChaPoly_SHA256";
 const MAX_MESSAGE: usize = 65535;
@@ -73,8 +78,8 @@ pub fn load_or_create_key(data_dir: &Path) -> io::Result<MachineKey> {
 }
 
 pub struct Accepted {
-    pub payload: Vec<u8>,
     pub reply: Vec<u8>,
+    pub device_key: String,
     pub session: Session,
 }
 
@@ -89,14 +94,14 @@ fn respond(
 ) -> Result<Accepted, snow::Error> {
     let mut handshake = builder.build_responder()?;
     let mut payload = vec![0; MAX_MESSAGE];
-    let length = handshake.read_message(first, &mut payload)?;
-    payload.truncate(length);
+    handshake.read_message(first, &mut payload)?;
     let mut reply = vec![0; MAX_MESSAGE];
     let length = handshake.write_message(reply_payload, &mut reply)?;
     reply.truncate(length);
+    let device_key = BASE64.encode(handshake.get_remote_static().unwrap_or_default());
     Ok(Accepted {
-        payload,
         reply,
+        device_key,
         session: Session(handshake.into_transport_mode()?),
     })
 }
@@ -121,11 +126,6 @@ impl Session {
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct Hello {
-    device_token: Option<String>,
-}
-
 #[derive(Debug, Deserialize)]
 pub struct RelayRequest {
     id: u64,
@@ -145,12 +145,27 @@ pub struct RelayResponse {
 struct NoiseState {
     key: MachineKey,
     app: Router,
+    auth: SharedAuthService,
 }
 
-pub fn router(key: MachineKey, app: Router) -> Router {
+pub fn router(key: MachineKey, app: Router, auth: SharedAuthService) -> Router {
     Router::new()
         .route("/noise", get(upgrade))
-        .with_state(Arc::new(NoiseState { key, app }))
+        .with_state(Arc::new(NoiseState { key, app, auth }))
+}
+
+pub enum Peer {
+    Paired { device_token: String },
+    Unpaired,
+}
+
+pub async fn identify(auth: &AuthService, device_key: &str) -> Peer {
+    match auth.device_for_noise_key(device_key).await {
+        Some(device) => Peer::Paired {
+            device_token: device.token,
+        },
+        None => Peer::Unpaired,
+    }
 }
 
 async fn upgrade(ws: WebSocketUpgrade, State(state): State<Arc<NoiseState>>) -> Response {
@@ -169,14 +184,7 @@ async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
             return;
         }
     };
-    let hello = if accepted.payload.is_empty() {
-        Hello::default()
-    } else {
-        match serde_json::from_slice::<Hello>(&accepted.payload) {
-            Ok(hello) => hello,
-            Err(_) => return,
-        }
-    };
+    let mut peer = identify(&state.auth, &accepted.device_key).await;
     if socket
         .send(Message::Binary(accepted.reply.into()))
         .await
@@ -199,7 +207,14 @@ async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
         let Ok(request) = serde_json::from_slice::<RelayRequest>(&plaintext) else {
             break;
         };
-        let response = dispatch(&state.app, hello.device_token.as_deref(), request).await;
+        let response = handle(
+            &state.app,
+            &state.auth,
+            &accepted.device_key,
+            &mut peer,
+            request,
+        )
+        .await;
         let Ok(message) = session.encrypt(&response) else {
             break;
         };
@@ -209,11 +224,56 @@ async fn serve(mut socket: WebSocket, state: Arc<NoiseState>) {
     }
 }
 
+pub async fn handle(
+    app: &Router,
+    auth: &AuthService,
+    device_key: &str,
+    peer: &mut Peer,
+    request: RelayRequest,
+) -> Vec<u8> {
+    if let Peer::Paired { device_token } = peer {
+        return dispatch(app, Some(device_token), request).await;
+    }
+    if request.method != "POST" || request.path != "/register" {
+        return encode(
+            request.id,
+            401,
+            "This device is not paired. Scan the QR code again.".into(),
+        );
+    }
+    let id = request.id;
+    let encoded = dispatch(app, None, request).await;
+    let Ok(response) = serde_json::from_slice::<RelayResponse>(&encoded) else {
+        return encoded;
+    };
+    if response.status != 200 {
+        return encoded;
+    }
+    let field = |name: &str| {
+        response
+            .body
+            .get(name)
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+    };
+    let (Some(device_id), Some(device_token)) = (field("device_id"), field("device_token")) else {
+        return encode(id, 502, "unexpected registration response".into());
+    };
+    if !auth.bind_noise_key(&device_token, device_key).await {
+        auth.revoke_device(&device_id).await;
+        return encode(id, 409, "This device key is already paired.".into());
+    }
+    *peer = Peer::Paired { device_token };
+    encoded
+}
+
+fn encode(id: u64, status: u16, body: serde_json::Value) -> Vec<u8> {
+    serde_json::to_vec(&RelayResponse { id, status, body }).expect("serializable response")
+}
+
 pub async fn dispatch(app: &Router, device_token: Option<&str>, request: RelayRequest) -> Vec<u8> {
     let id = request.id;
-    let reply = |status: u16, body: serde_json::Value| {
-        serde_json::to_vec(&RelayResponse { id, status, body }).expect("serializable response")
-    };
+    let reply = |status: u16, body: serde_json::Value| encode(id, status, body);
     if !request.path.starts_with('/') || request.path.starts_with("/noise") {
         return reply(400, "invalid path".into());
     }
@@ -243,8 +303,9 @@ pub async fn dispatch(app: &Router, device_token: Option<&str>, request: RelayRe
     let Ok(bytes) = axum::body::to_bytes(response.into_body(), MAX_PLAINTEXT).await else {
         return reply(502, "response too large".into());
     };
-    let body = serde_json::from_slice(&bytes)
-        .unwrap_or_else(|_| serde_json::Value::String(String::from_utf8_lossy(&bytes).into_owned()));
+    let body = serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+        serde_json::Value::String(String::from_utf8_lossy(&bytes).into_owned())
+    });
     let encoded = reply(status, body);
     if encoded.len() > MAX_PLAINTEXT {
         return reply(502, "response too large".into());
@@ -256,6 +317,189 @@ pub async fn dispatch(app: &Router, device_token: Option<&str>, request: RelayRe
 mod tests {
     use super::*;
     use axum::{http::HeaderMap, routing::post};
+
+    async fn auth_service() -> SharedAuthService {
+        let dir = std::env::temp_dir().join(format!("reattachd-noise-{}", uuid::Uuid::new_v4()));
+        Arc::new(AuthService::new(dir).await.unwrap())
+    }
+
+    fn whoami_app(auth: SharedAuthService) -> Router {
+        Router::new()
+            .route("/register", post(crate::api::register_with_setup_token))
+            .with_state(auth)
+            .route(
+                "/whoami",
+                get(|headers: HeaderMap| async move {
+                    headers
+                        .get(header::AUTHORIZATION)
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or_default()
+                        .to_string()
+                }),
+            )
+    }
+
+    fn relay_request(
+        id: u64,
+        method: &str,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> RelayRequest {
+        RelayRequest {
+            id,
+            method: method.into(),
+            path: path.into(),
+            body,
+        }
+    }
+
+    async fn call(
+        app: &Router,
+        auth: &AuthService,
+        key: &str,
+        peer: &mut Peer,
+        request: RelayRequest,
+    ) -> RelayResponse {
+        serde_json::from_slice(&handle(app, auth, key, peer, request).await).unwrap()
+    }
+
+    #[tokio::test]
+    async fn unpaired_key_can_only_register_and_is_then_bound() {
+        let auth = auth_service().await;
+        let app = whoami_app(auth.clone());
+        let key = "device-key";
+        let mut peer = identify(&auth, key).await;
+        assert!(matches!(peer, Peer::Unpaired));
+
+        let rejected = call(
+            &app,
+            &auth,
+            key,
+            &mut peer,
+            relay_request(1, "GET", "/whoami", None),
+        )
+        .await;
+        assert_eq!(rejected.status, 401);
+
+        let setup_token = auth
+            .generate_setup_token(false, chrono::Duration::minutes(10))
+            .await;
+        let registered = call(
+            &app,
+            &auth,
+            key,
+            &mut peer,
+            relay_request(
+                2,
+                "POST",
+                "/register",
+                Some(serde_json::json!({ "setup_token": setup_token, "device_name": "iPhone" })),
+            ),
+        )
+        .await;
+        assert_eq!(registered.status, 200);
+        let token = registered.body["device_token"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let whoami = call(
+            &app,
+            &auth,
+            key,
+            &mut peer,
+            relay_request(3, "GET", "/whoami", None),
+        )
+        .await;
+        assert_eq!(
+            whoami.body,
+            serde_json::Value::String(format!("Bearer {}", token))
+        );
+
+        let mut reconnected = identify(&auth, key).await;
+        let whoami = call(
+            &app,
+            &auth,
+            key,
+            &mut reconnected,
+            relay_request(1, "GET", "/whoami", None),
+        )
+        .await;
+        assert_eq!(
+            whoami.body,
+            serde_json::Value::String(format!("Bearer {}", token))
+        );
+
+        assert!(matches!(
+            identify(&auth, "another-key").await,
+            Peer::Unpaired
+        ));
+    }
+
+    #[tokio::test]
+    async fn failed_registration_leaves_the_key_unpaired() {
+        let auth = auth_service().await;
+        let app = whoami_app(auth.clone());
+        let mut peer = Peer::Unpaired;
+        let response = call(
+            &app,
+            &auth,
+            "device-key",
+            &mut peer,
+            relay_request(
+                1,
+                "POST",
+                "/register",
+                Some(serde_json::json!({ "setup_token": "wrong", "device_name": "iPhone" })),
+            ),
+        )
+        .await;
+        assert_eq!(response.status, 401);
+        assert!(matches!(peer, Peer::Unpaired));
+        assert!(auth.device_for_noise_key("device-key").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn revoked_device_key_is_unpaired() {
+        let auth = auth_service().await;
+        let app = whoami_app(auth.clone());
+        let mut peer = Peer::Unpaired;
+        let setup_token = auth
+            .generate_setup_token(false, chrono::Duration::minutes(10))
+            .await;
+        let registered = call(
+            &app,
+            &auth,
+            "device-key",
+            &mut peer,
+            relay_request(
+                1,
+                "POST",
+                "/register",
+                Some(serde_json::json!({ "setup_token": setup_token, "device_name": "iPhone" })),
+            ),
+        )
+        .await;
+        let device_id = registered.body["device_id"].as_str().unwrap();
+        assert!(auth.revoke_device(device_id).await);
+        assert!(matches!(
+            identify(&auth, "device-key").await,
+            Peer::Unpaired
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_key_binds_to_one_device_only() {
+        let auth = auth_service().await;
+        let reusable = auth
+            .generate_setup_token(true, chrono::Duration::minutes(10))
+            .await;
+        let first = auth.register_device(&reusable, "first").await.unwrap();
+        let second = auth.register_device(&reusable, "second").await.unwrap();
+        assert!(auth.bind_noise_key(&first.token, "key").await);
+        assert!(!auth.bind_noise_key(&second.token, "key").await);
+        assert!(!auth.bind_noise_key(&first.token, "other").await);
+    }
 
     #[derive(Deserialize)]
     struct Vectors {
@@ -311,18 +555,28 @@ mod tests {
             let second = &vector.messages[1];
             let mut handshake = builder.build_responder().unwrap();
             let mut buffer = vec![0; MAX_MESSAGE];
-            let length = handshake.read_message(&hex(&first.ciphertext), &mut buffer).unwrap();
+            let length = handshake
+                .read_message(&hex(&first.ciphertext), &mut buffer)
+                .unwrap();
             assert_eq!(buffer[..length], hex(&first.payload));
-            let length = handshake.write_message(&hex(&second.payload), &mut buffer).unwrap();
+            let length = handshake
+                .write_message(&hex(&second.payload), &mut buffer)
+                .unwrap();
             assert_eq!(buffer[..length], hex(&second.ciphertext));
             assert_eq!(handshake.get_handshake_hash(), hex(&vector.handshake_hash));
 
             let mut session = Session(handshake.into_transport_mode().unwrap());
             for (index, message) in vector.messages.iter().enumerate().skip(2) {
                 if index % 2 == 0 {
-                    assert_eq!(session.decrypt(&hex(&message.ciphertext)).unwrap(), hex(&message.payload));
+                    assert_eq!(
+                        session.decrypt(&hex(&message.ciphertext)).unwrap(),
+                        hex(&message.payload)
+                    );
                 } else {
-                    assert_eq!(session.encrypt(&hex(&message.payload)).unwrap(), hex(&message.ciphertext));
+                    assert_eq!(
+                        session.encrypt(&hex(&message.payload)).unwrap(),
+                        hex(&message.ciphertext)
+                    );
                 }
             }
         }
@@ -352,10 +606,14 @@ mod tests {
         let mut first = vec![0; MAX_MESSAGE];
         let length = initiator.write_message(b"{}", &mut first).unwrap();
         let accepted = accept(&key, &first[..length]).unwrap();
-        assert_eq!(accepted.payload, b"{}");
         let mut payload = vec![0; MAX_MESSAGE];
-        initiator.read_message(&accepted.reply, &mut payload).unwrap();
-        (Session(initiator.into_transport_mode().unwrap()), accepted.session)
+        initiator
+            .read_message(&accepted.reply, &mut payload)
+            .unwrap();
+        (
+            Session(initiator.into_transport_mode().unwrap()),
+            accepted.session,
+        )
     }
 
     #[test]

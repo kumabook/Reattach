@@ -12,6 +12,9 @@ pub struct Device {
     pub token: String,
     pub registered_at: DateTime<Utc>,
     pub last_seen_at: Option<DateTime<Utc>>,
+    /// Base64 static public key the device uses in the Noise handshake.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -139,6 +142,7 @@ impl AuthService {
             token: generate_token(),
             registered_at: Utc::now(),
             last_seen_at: None,
+            noise_key: None,
         };
 
         {
@@ -190,6 +194,45 @@ impl AuthService {
             let _ = self.save().await;
         }
         removed
+    }
+
+    pub async fn device_for_noise_key(&self, noise_key: &str) -> Option<Device> {
+        self.reload().await;
+        let store = self.store.read().await;
+        store
+            .devices
+            .iter()
+            .find(|d| d.noise_key.as_deref() == Some(noise_key))
+            .cloned()
+    }
+
+    /// Binds a Noise key to the device that owns `device_token`. A key belongs to one device,
+    /// and a device's key is never replaced.
+    pub async fn bind_noise_key(&self, device_token: &str, noise_key: &str) -> bool {
+        self.reload().await;
+        let bound = {
+            let mut store = self.store.write().await;
+            if store
+                .devices
+                .iter()
+                .any(|d| d.noise_key.as_deref() == Some(noise_key))
+            {
+                false
+            } else if let Some(device) = store
+                .devices
+                .iter_mut()
+                .find(|d| d.token == device_token && d.noise_key.is_none())
+            {
+                device.noise_key = Some(noise_key.to_string());
+                true
+            } else {
+                false
+            }
+        };
+        if bound {
+            let _ = self.save().await;
+        }
+        bound
     }
 
     pub async fn has_devices(&self) -> bool {

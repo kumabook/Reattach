@@ -1190,7 +1190,8 @@ async fn run_daemon(
             "Noise endpoint enabled at /noise (machine key {})",
             base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &key.public)
         );
-        app.clone().merge(noise::router(key, app))
+        app.clone()
+            .merge(noise::router(key, app, auth_service.clone()))
     } else {
         app
     };
