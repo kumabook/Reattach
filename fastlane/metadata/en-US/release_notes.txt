@@ -1,5 +1,4 @@
-• Fixed Apple Watch sometimes not letting you reply after buying Reattach Pro on iPhone.
-• App Settings now has a Reattach Pro section to check your purchase, upgrade, or restore it.
-• App Settings opens from the main screen. Server settings open from the display icon.
-• Close, save, and similar buttons are now icons. On iPhone Duo they join the side bar.
-• Widgets show the last update time next to the unread count.
+• Choose where a new window opens: the current pane's directory, another pane's, your home directory, or a path you type.
+• Save favorite directories (up to three without Reattach Pro).
+• Send saved commands in direct input mode from the key above the keyboard, or with ⌘⇧B.
+• Choosing the directory requires reattachd 2.2.0 or later.

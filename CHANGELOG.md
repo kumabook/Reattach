@@ -1,6 +1,19 @@
 # Changelog
 
-## 2.1.1 — Daemon release in preparation; iOS and watchOS 2.1.1 in preparation
+## 2.2.0 — Daemon release in preparation; iOS and watchOS 2.2.0 in preparation
+
+### Daemon
+
+- `POST /windows` takes an optional `cwd`. `~` expands to the home directory, and a directory that does not exist is rejected instead of tmux silently opening the window in the home directory. Without `cwd`, the window still opens in the target pane's current directory.
+
+### iOS and watchOS
+
+- New Window asks where to open the shell: the current pane's directory, another pane's directory in the session, the home directory, or a typed path. With several sessions, the session can be chosen too. Without an open pane, the session's active pane is used instead of its first pane.
+- Favorite directories per server, shown at the top of New Window. Three without Reattach Pro.
+- Direct input mode has a saved commands key at the start of the helper row, and ⌘⇧B opens saved commands. Text typed before choosing a command is sent first.
+- Older daemons ignore the chosen directory and open the window in the current pane's directory.
+
+## 2.1.1 — Daemon released 2026-11-28; iOS and watchOS 2.1.1 released 2026-11-30
 
 ### iOS and watchOS
 
@@ -15,7 +28,7 @@
 - `reattachd init` connects Reattach for Mac only when the installed version supports it. With Reattach for Mac 2.0.1, it previously waited two minutes before giving up.
 - The install script downloads the glibc build on aarch64 Linux, which has no musl build.
 
-## 2.1.0 — Daemon release in preparation; iOS, watchOS and Mac 2.1.0 in preparation
+## 2.1.0 — Daemon released 2026-11-28; iOS, watchOS and Mac 2.1.0 released (Mac on 2026-11-30)
 
 ### Daemon
 
