@@ -1,4 +1,5 @@
 import Foundation
+import ReattachNoise
 import Security
 import WidgetKit
 
@@ -58,8 +59,36 @@ nonisolated struct PermissionWidgetConnection: Codable, Equatable, Sendable {
     let token: String
     let accessClientID: String?
     let accessClientSecret: String?
+    /// Set for servers reached over Noise (Reattach Anywhere or the same Wi-Fi), where
+    /// `serverURL` is the Noise channel URL and requests go through `NoiseExchange`.
+    var machineKey: String? = nil
+    var deviceKey: String? = nil
+
+    /// Performs a request and returns its status and body, over HTTP or a Noise exchange.
+    func data(for request: URLRequest, session: URLSession) async throws -> (Data, Int) {
+        guard let machineKey, let deviceKey else {
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        guard let channelURL = URL(string: serverURL), let path = request.url?.path,
+              let machine = Data(base64Encoded: machineKey),
+              let device = Data(base64Encoded: deviceKey).flatMap({ try? NoiseKeyPair(privateKey: $0) })
+        else { throw URLError(.badURL) }
+        let response = try await NoiseExchange.send(channelURL: channelURL, machineKey: machine, device: device,
+                                                    method: request.httpMethod ?? "GET", path: path,
+                                                    body: request.httpBody, urlSession: session,
+                                                    timeout: request.timeoutInterval)
+        return (response.bodyData, response.status)
+    }
 
     func request(path: String) throws -> URLRequest {
+        if machineKey != nil {
+            guard ["attention", "sessions", "activity"].contains(path) else { throw URLError(.badURL) }
+            var request = URLRequest(url: URL(string: "reattach-noise:///" + path)!)
+            request.httpMethod = "GET"
+            request.timeoutInterval = 10
+            return request
+        }
         guard let base = URL(string: serverURL), ["http", "https"].contains(base.scheme?.lowercased() ?? ""),
               base.host != nil, base.user == nil, base.password == nil, base.query == nil, base.fragment == nil,
               ["attention", "sessions", "activity"].contains(path) else { throw URLError(.badURL) }
@@ -207,14 +236,14 @@ nonisolated enum PermissionWidgetLoader {
 
     static func fetch(_ connection: PermissionWidgetConnection, previous: PermissionWidgetSnapshot,
                       session: URLSession) async throws -> PermissionWidgetSnapshot {
-        let (data, response) = try await session.data(for: connection.request(path: "attention"))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let (data, status) = try await connection.data(for: connection.request(path: "attention"), session: session)
+        guard status == 200 else { throw URLError(.badServerResponse) }
         let attention = try JSONDecoder().decode([Attention].self, from: data)
         var titles = previous.serverID == connection.serverID
             ? Dictionary(previous.requests.map { ($0.target, $0.title) }, uniquingKeysWith: { first, _ in first }) : [:]
         if !attention.isEmpty,
-           let (sessionsData, sessionsResponse) = try? await session.data(for: connection.request(path: "sessions")),
-           (sessionsResponse as? HTTPURLResponse)?.statusCode == 200,
+           let (sessionsData, sessionsStatus) = try? await connection.data(for: connection.request(path: "sessions"), session: session),
+           sessionsStatus == 200,
            let sessions = try? JSONDecoder().decode([Session].self, from: sessionsData) {
             for window in sessions.flatMap(\.windows) {
                 for pane in window.panes {
@@ -232,8 +261,8 @@ nonisolated enum PermissionWidgetLoader {
         var updated = previous.updatedPanes
         var running = previous.runningPanes
         var updatesUnavailable = true
-        if let (activityData, activityResponse) = try? await session.data(for: connection.request(path: "activity")),
-           (activityResponse as? HTTPURLResponse)?.statusCode == 200,
+        if let (activityData, activityStatus) = try? await connection.data(for: connection.request(path: "activity"), session: session),
+           activityStatus == 200,
            let activity = try? JSONDecoder().decode([Activity].self, from: activityData) {
             updated = activity.filter { $0.unread && $0.agent?.state != "running" }.map(\.target).sorted()
             running = activity.filter { $0.agent?.state == "running" }.map(\.target).sorted()
@@ -282,8 +311,8 @@ nonisolated enum PermissionWidgetPush {
             let request = try registrationRequest(connection: connection, token: token,
                 sandbox: PushNotificationEnvironment.currentSandbox,
                 enabled: enabled ?? defaults?.bool(forKey: "widgetPushEnabled") ?? false)
-            let (_, response) = try await session.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 204 else { return }
+            let (_, status) = try await connection.data(for: request, session: session)
+            guard status == 204 else { return }
         } catch {
             // Retry during the next timeline refresh; periodic updates still work.
         }

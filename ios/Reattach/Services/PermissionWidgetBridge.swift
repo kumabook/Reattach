@@ -1,17 +1,25 @@
 import Foundation
 import Observation
+import ReattachNoise
 
 @MainActor
 enum PermissionWidgetBridge {
     static func synchronize(_ manager: ServerConfigManager) {
-        let connections = manager.isDemoMode ? [] : manager.servers.filter { !$0.isRelay }.map(connection)
+        let connections = manager.isDemoMode ? [] : manager.servers.filter { !$0.isRelay || $0.relay != nil }.map(connection)
         PermissionWidgetStore.synchronize(connections)
         WatchServerSync.shared.update(connections)
     }
 
+    /// Noise servers share the device key, so the widget and the watch authenticate as this device.
     static func connection(_ server: ServerConfig) -> PermissionWidgetConnection {
-        .init(serverID: server.id, serverName: server.serverName, serverURL: server.serverURL,
-              token: server.deviceToken, accessClientID: server.cfAccessClientId, accessClientSecret: server.cfAccessClientSecret)
+        var connection = PermissionWidgetConnection(
+            serverID: server.id, serverName: server.serverName, serverURL: server.serverURL,
+            token: server.deviceToken, accessClientID: server.cfAccessClientId, accessClientSecret: server.cfAccessClientSecret)
+        if let relay = server.relay {
+            connection.machineKey = relay.machineKey.base64EncodedString()
+            connection.deviceKey = relay.deviceKey.privateKeyData.base64EncodedString()
+        }
+        return connection
     }
 
     static func publish(entries: [PermissionAttention], sessions: [Session], serverID: String?) {

@@ -65,6 +65,26 @@ final class NoiseLiveTests: XCTestCase {
         await stranger.close()
     }
 
+    func testExchangeAnswersOneRequestPerRoundTrip() async throws {
+        let device = try await pairedDevice()
+        let sessions = try await NoiseExchange.send(channelURL: url, machineKey: machineKey, device: device,
+                                                    method: "GET", path: "/sessions")
+        XCTAssertEqual(sessions.status, 200, "\(sessions.body)")
+        XCTAssertNotNil(sessions.body as? [Any])
+
+        do {
+            _ = try await NoiseExchange.send(channelURL: url, machineKey: machineKey, device: NoiseKeyPair(),
+                                             method: "GET", path: "/sessions")
+            XCTFail("an unpaired device got an answer")
+        } catch NoiseChannelError.closed {}
+
+        do {
+            _ = try await NoiseExchange.send(channelURL: url, machineKey: machineKey, device: device,
+                                             method: "GET", path: "/sessions", now: Date().addingTimeInterval(-600))
+            XCTFail("a stale exchange got an answer")
+        } catch NoiseChannelError.closed {}
+    }
+
     func testStreamsAndRequestsShareOneChannel() async throws {
         let channel = try await NoiseChannel.connect(url: url, machineKey: machineKey, device: try await pairedDevice())
 

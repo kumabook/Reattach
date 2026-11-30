@@ -10,7 +10,8 @@ use std::collections::HashMap;
 use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::{
     body::Body,
@@ -18,9 +19,9 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         State,
     },
-    http::{header, Request},
-    response::Response,
-    routing::get,
+    http::{header, Request, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
     Router,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
@@ -231,6 +232,38 @@ struct NoiseState {
     key: MachineKey,
     app: Router,
     auth: SharedAuthService,
+    /// Ephemeral keys of recent exchanges, so a captured exchange cannot be replayed.
+    seen: Mutex<HashMap<Vec<u8>, Instant>>,
+}
+
+// An exchange is accepted while its timestamp is this close to the machine's
+// clock, and its ephemeral key is remembered for longer than that window.
+const EXCHANGE_CLOCK_SKEW_SECS: i64 = 120;
+const EXCHANGE_REPLAY_WINDOW: Duration = Duration::from_secs(300);
+const EXCHANGE_MAX_REMEMBERED: usize = 10_000;
+const KEY_LEN: usize = 32;
+
+impl NoiseState {
+    fn remember(&self, ephemeral: &[u8]) -> bool {
+        let mut seen = self.seen.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let now = Instant::now();
+        seen.retain(|_, at| now.duration_since(*at) < EXCHANGE_REPLAY_WINDOW);
+        if seen.len() >= EXCHANGE_MAX_REMEMBERED {
+            return false;
+        }
+        seen.insert(ephemeral.to_vec(), now).is_none()
+    }
+}
+
+/// The request an exchange carries in the handshake's first message.
+#[derive(Deserialize)]
+struct ExchangeRequest {
+    /// Unix seconds on the device.
+    timestamp: i64,
+    method: String,
+    path: String,
+    #[serde(default)]
+    body: Option<serde_json::Value>,
 }
 
 /// Serves Noise sessions from any frame transport: a direct WebSocket on `/noise`, or connections relayed through Reattach Relay.
@@ -239,7 +272,22 @@ pub struct Endpoint(Arc<NoiseState>);
 
 impl Endpoint {
     pub fn new(key: MachineKey, app: Router, auth: SharedAuthService) -> Self {
-        Self(Arc::new(NoiseState { key, app, auth }))
+        Self(Arc::new(NoiseState {
+            key,
+            app,
+            auth,
+            seen: Mutex::default(),
+        }))
+    }
+
+    /// One request in one round trip, for clients that cannot keep a WebSocket open
+    /// (watchOS allows only plain HTTP requests). The request rides encrypted in the
+    /// handshake's first message, which also authenticates the device; a timestamp and
+    /// the remembered ephemeral key reject replays. The reply is length-prefixed
+    /// (`u32` BE) records: the handshake's second message, then the response envelope
+    /// sealed into transport frames. Returns `None` when the exchange is rejected.
+    pub async fn exchange(&self, message: &[u8]) -> Option<Vec<u8>> {
+        exchange(&self.0, message).await
     }
 
     /// Runs one session. Ends when `inbound` closes or the session fails; dropping `outbound` tells the transport to close.
@@ -251,7 +299,58 @@ impl Endpoint {
 pub fn router(endpoint: Endpoint) -> Router {
     Router::new()
         .route("/noise", get(upgrade))
+        .route("/noise/exchange", post(exchange_over_http))
         .with_state(endpoint)
+}
+
+async fn exchange_over_http(State(endpoint): State<Endpoint>, body: axum::body::Bytes) -> Response {
+    match endpoint.exchange(&body).await {
+        Some(reply) => ([(header::CONTENT_TYPE, "application/octet-stream")], reply).into_response(),
+        None => StatusCode::FORBIDDEN.into_response(),
+    }
+}
+
+async fn exchange(state: &NoiseState, message: &[u8]) -> Option<Vec<u8>> {
+    let mut handshake = builder()
+        .local_private_key(&state.key.private)
+        .ok()?
+        .build_responder()
+        .ok()?;
+    let mut payload = vec![0; MAX_MESSAGE];
+    let length = handshake.read_message(message, &mut payload).ok()?;
+    let request: ExchangeRequest = serde_json::from_slice(&payload[..length]).ok()?;
+    let skew = (chrono::Utc::now().timestamp() - request.timestamp).abs();
+    if skew > EXCHANGE_CLOCK_SKEW_SECS {
+        tracing::debug!("Rejecting a Noise exchange {} seconds off the clock", skew);
+        return None;
+    }
+    if !state.remember(&message[..KEY_LEN]) {
+        tracing::warn!("Rejecting a replayed Noise exchange");
+        return None;
+    }
+    let device_key = BASE64.encode(handshake.get_remote_static()?);
+    let Peer::Paired { device_token } = identify(&state.auth, &device_key).await else {
+        return None;
+    };
+    let request = RelayRequest {
+        id: 0,
+        method: request.method,
+        path: request.path,
+        body: request.body,
+    };
+    let response = dispatch(&state.app, Some(&device_token), request).await;
+
+    let mut reply = vec![0; MAX_MESSAGE];
+    let length = handshake.write_message(&[], &mut reply).ok()?;
+    reply.truncate(length);
+    let mut session = Session(handshake.into_transport_mode().ok()?);
+    let envelope = serde_json::to_vec(&response).ok()?;
+    let mut body = Vec::new();
+    for record in std::iter::once(reply).chain(session.seal(&envelope).ok()?) {
+        body.extend_from_slice(&(record.len() as u32).to_be_bytes());
+        body.extend_from_slice(&record);
+    }
+    Some(body)
 }
 
 pub enum Peer {
@@ -1060,6 +1159,72 @@ mod tests {
             queued.recv().await,
             Some(ServerMessage::Closed { stream: 4, error: Some("HTTP 404".into()) })
         );
+    }
+
+    fn exchange_message(device: &snow::Keypair, machine: &[u8], timestamp: i64) -> (snow::HandshakeState, Vec<u8>) {
+        let mut initiator = builder()
+            .local_private_key(&device.private)
+            .unwrap()
+            .remote_public_key(machine)
+            .unwrap()
+            .build_initiator()
+            .unwrap();
+        let payload = serde_json::json!({ "timestamp": timestamp, "method": "GET", "path": "/whoami" });
+        let mut message = vec![0; MAX_MESSAGE];
+        let length = initiator
+            .write_message(&serde_json::to_vec(&payload).unwrap(), &mut message)
+            .unwrap();
+        message.truncate(length);
+        (initiator, message)
+    }
+
+    fn open_exchange(mut initiator: snow::HandshakeState, reply: &[u8]) -> serde_json::Value {
+        let mut records = Vec::new();
+        let mut rest = reply;
+        while !rest.is_empty() {
+            let length = u32::from_be_bytes(rest[..4].try_into().unwrap()) as usize;
+            records.push(&rest[4..4 + length]);
+            rest = &rest[4 + length..];
+        }
+        let mut payload = vec![0; MAX_MESSAGE];
+        initiator.read_message(records[0], &mut payload).unwrap();
+        let mut session = Session(initiator.into_transport_mode().unwrap());
+        let mut reassembler = Reassembler::default();
+        let mut envelope = None;
+        for record in &records[1..] {
+            envelope = reassembler.push(&session.decrypt(record).unwrap()).unwrap();
+        }
+        serde_json::from_slice(&envelope.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn exchanges_answer_paired_devices_once_and_only_while_fresh() {
+        let auth = auth_service().await;
+        let machine = builder().generate_keypair().unwrap();
+        let device = builder().generate_keypair().unwrap();
+        let setup = auth.generate_setup_token(false, chrono::Duration::minutes(10)).await;
+        let registered = auth.register_device(&setup, "Watch").await.ok().unwrap();
+        assert!(auth.bind_noise_key(&registered.token, &BASE64.encode(&device.public)).await);
+        let endpoint = Endpoint::new(
+            MachineKey { private: machine.private.clone(), public: machine.public.clone() },
+            whoami_app(auth.clone()),
+            auth,
+        );
+        let now = chrono::Utc::now().timestamp();
+
+        let (initiator, message) = exchange_message(&device, &machine.public, now);
+        let reply = endpoint.exchange(&message).await.expect("a fresh exchange is answered");
+        let response = open_exchange(initiator, &reply);
+        assert_eq!(response["status"], 200);
+        assert_eq!(response["body"], format!("Bearer {}", registered.token));
+        assert!(endpoint.exchange(&message).await.is_none(), "a replay is rejected");
+
+        let (_, stale) = exchange_message(&device, &machine.public, now - 600);
+        assert!(endpoint.exchange(&stale).await.is_none());
+
+        let stranger = builder().generate_keypair().unwrap();
+        let (_, unpaired) = exchange_message(&stranger, &machine.public, now);
+        assert!(endpoint.exchange(&unpaired).await.is_none());
     }
 
     #[test]

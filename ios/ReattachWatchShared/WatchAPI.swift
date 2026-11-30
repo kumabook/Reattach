@@ -1,8 +1,11 @@
 import Foundation
+import ReattachNoise
 
 enum WatchAPIError: LocalizedError {
     case rejected(String)
     case http(Int)
+    case offline
+    case subscriptionRequired
 
     var errorDescription: String? {
         switch self {
@@ -16,6 +19,10 @@ enum WatchAPIError: LocalizedError {
             return String(localized: "Sign-in expired. Open Reattach on iPhone.")
         case .http(let status):
             return String(localized: "Server error (\(status))")
+        case .offline:
+            return String(localized: "The server isn't connected to Reattach Anywhere.")
+        case .subscriptionRequired:
+            return String(localized: "Reattach Anywhere subscription required. Open Reattach on iPhone.")
         }
     }
 }
@@ -63,6 +70,35 @@ struct WatchAPI {
     }
 
     private func send(path: String, method: String, body: Data?) async throws -> Data {
+        let (data, status) = connection.machineKey == nil
+            ? try await sendOverHTTP(path: path, method: method, body: body)
+            : try await sendOverNoise(path: path, method: method, body: body)
+        guard (200..<300).contains(status) else {
+            if let failure = try? JSONDecoder().decode(Failure.self, from: data) {
+                throw WatchAPIError.rejected(failure.error)
+            }
+            throw WatchAPIError.http(status)
+        }
+        return data
+    }
+
+    private func sendOverNoise(path: String, method: String, body: Data?) async throws -> (Data, Int) {
+        guard let url = URL(string: connection.serverURL),
+              let machineKey = connection.machineKey.flatMap({ Data(base64Encoded: $0) }),
+              let device = connection.deviceKey.flatMap({ Data(base64Encoded: $0) }).flatMap({ try? NoiseKeyPair(privateKey: $0) })
+        else { throw URLError(.badURL) }
+        do {
+            let response = try await NoiseExchange.send(channelURL: url, machineKey: machineKey, device: device,
+                                                        method: method, path: path, body: body)
+            return (response.bodyData, response.status)
+        } catch NoiseChannelError.machineOffline {
+            throw WatchAPIError.offline
+        } catch NoiseChannelError.subscriptionRequired {
+            throw WatchAPIError.subscriptionRequired
+        }
+    }
+
+    private func sendOverHTTP(path: String, method: String, body: Data?) async throws -> (Data, Int) {
         guard let url = URL(string: connection.serverURL + path) else { throw URLError(.badURL) }
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.httpMethod = method
@@ -75,13 +111,6 @@ struct WatchAPI {
             request.setValue(secret, forHTTPHeaderField: "CF-Access-Client-Secret")
         }
         let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            if let failure = try? JSONDecoder().decode(Failure.self, from: data) {
-                throw WatchAPIError.rejected(failure.error)
-            }
-            throw WatchAPIError.http(status)
-        }
-        return data
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }

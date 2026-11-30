@@ -6,7 +6,9 @@ import { type AppStoreEnv, checkSubscription } from "./appstore";
 // connect, and how many bytes pass.
 //
 // Machine socket frames: [kind u8][connection u32 BE][payload].
-// Device sockets carry bare Noise frames.
+// Device sockets carry bare Noise frames. Devices that cannot hold a WebSocket
+// (watchOS) POST one Noise handshake message to /exchange instead; it reaches the
+// machine as an EXCHANGE frame and the machine's single EXCHANGE reply is the response.
 
 export interface Env extends AppStoreEnv {
   MACHINES: DurableObjectNamespace<Machine>;
@@ -16,12 +18,15 @@ export interface Env extends AppStoreEnv {
 const OPEN = 0;
 const DATA = 1;
 const CLOSE = 2;
+const EXCHANGE = 3;
+const MAX_EXCHANGE_LENGTH = 65535;
+const EXCHANGE_TIMEOUT_MS = 20_000;
 const HEADER_LENGTH = 5;
 const MAX_DEVICES = 8;
 // reattachd sends a text ping every 30 seconds. Past this, its socket is
 // treated as dead even if the runtime still reports it open.
 const MACHINE_SILENCE_LIMIT_MS = 75_000;
-const MACHINE_PATH = /^\/machines\/([A-Za-z0-9_-]{16,64})\/(connect|devices|subscription)$/;
+const MACHINE_PATH = /^\/machines\/([A-Za-z0-9_-]{16,64})\/(connect|devices|exchange|subscription)$/;
 const MAX_MACHINES_PER_SUBSCRIPTION = 8;
 // How long an active subscription is trusted past its expiry before asking
 // Apple again, which covers renewals and billing grace without a call per connect.
@@ -33,7 +38,7 @@ export default {
   async fetch(request, env): Promise<Response> {
     const match = new URL(request.url).pathname.match(MACHINE_PATH);
     if (!match) return new Response("not found", { status: 404 });
-    if (match[2] === "subscription") return env.MACHINES.getByName(match[1]).fetch(request);
+    if (match[2] === "subscription" || match[2] === "exchange") return env.MACHINES.getByName(match[1]).fetch(request);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("expected a WebSocket", { status: 426 });
     }
@@ -44,6 +49,8 @@ export default {
 type Attachment = { role: "machine"; connectedAt: number } | { role: "device"; connection: number };
 
 export class Machine extends DurableObject<Env> {
+  private exchanges = new Map<number, (reply: ArrayBuffer) => void>();
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -53,6 +60,7 @@ export class Machine extends DurableObject<Env> {
     const [, machineId, action] = new URL(request.url).pathname.match(MACHINE_PATH)!;
     if (action === "connect") return this.acceptMachine(request);
     if (action === "subscription") return this.updateSubscription(request, machineId);
+    if (action === "exchange") return this.exchange(request);
     return this.acceptDevice();
   }
 
@@ -154,6 +162,28 @@ export class Machine extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  private async exchange(request: Request): Promise<Response> {
+    if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
+    if (!(await this.entitled())) return new Response("subscription required", { status: 402 });
+    const machine = this.machine();
+    if (!machine) return new Response("machine offline", { status: 503 });
+    const message = await request.arrayBuffer();
+    if (message.byteLength === 0 || message.byteLength > MAX_EXCHANGE_LENGTH) {
+      return new Response("invalid exchange", { status: 400 });
+    }
+    const connection = crypto.getRandomValues(new Uint32Array(1))[0];
+    const reply = new Promise<ArrayBuffer | undefined>((resolve) => {
+      this.exchanges.set(connection, resolve);
+      setTimeout(() => resolve(undefined), EXCHANGE_TIMEOUT_MS);
+    });
+    machine.send(frame(EXCHANGE, connection, message));
+    const body = await reply;
+    this.exchanges.delete(connection);
+    if (body === undefined) return new Response("machine did not answer", { status: 504 });
+    if (body.byteLength === 0) return new Response("rejected", { status: 403 });
+    return new Response(body, { status: 200, headers: { "Content-Type": "application/octet-stream" } });
+  }
+
   private machine(): WebSocket | undefined {
     const socket = this.ctx.getWebSockets("machine").find((socket) => socket.readyState === WebSocket.OPEN);
     if (!socket) return undefined;
@@ -186,6 +216,10 @@ export class Machine extends DurableObject<Env> {
     const view = new DataView(message);
     const kind = view.getUint8(0);
     const connection = view.getUint32(1);
+    if (kind === EXCHANGE) {
+      this.exchanges.get(connection)?.(message.slice(HEADER_LENGTH));
+      return;
+    }
     const device = this.ctx.getWebSockets(`connection:${connection}`)[0];
     if (!device) {
       if (kind !== CLOSE) socket.send(frame(CLOSE, connection));

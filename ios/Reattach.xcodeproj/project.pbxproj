@@ -18,6 +18,9 @@
 		A1C0FFEE000000000000000C /* ReattachWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000002 /* ReattachWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C25790F00A58C5E3BCB1C920 /* ReattachWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = DAA9A1B1112375A6CA33F74D /* ReattachWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A1C0FFEE0000000000000030 /* ReattachNoise in Frameworks */ = {isa = PBXBuildFile; productRef = A1C0FFEE0000000000000031 /* ReattachNoise */; };
+		A1C0FFEE0000000000000037 /* ReattachNoise in Frameworks */ = {isa = PBXBuildFile; productRef = A1C0FFEE0000000000000038 /* ReattachNoise */; };
+		A1C0FFEE0000000000000035 /* ReattachNoise in Frameworks */ = {isa = PBXBuildFile; productRef = A1C0FFEE0000000000000036 /* ReattachNoise */; };
+		A1C0FFEE0000000000000033 /* ReattachNoise in Frameworks */ = {isa = PBXBuildFile; productRef = A1C0FFEE0000000000000034 /* ReattachNoise */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -173,6 +176,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1C0FFEE0000000000000037 /* ReattachNoise in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -203,6 +207,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1C0FFEE0000000000000033 /* ReattachNoise in Frameworks */,
 				9E6D549C1BBB676F21032EC1 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -211,6 +216,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1C0FFEE0000000000000035 /* ReattachNoise in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -312,6 +318,9 @@
 				A1C0FFEE0000000000000013 /* ReattachWatchShared */,
 			);
 			name = ReattachWatchWidgets;
+			packageProductDependencies = (
+				A1C0FFEE0000000000000038 /* ReattachNoise */,
+			);
 			productName = ReattachWatchWidgets;
 			productReference = A1C0FFEE0000000000000011 /* ReattachWatchWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -404,6 +413,9 @@
 				A1C0FFEE0000000000000013 /* ReattachWatchShared */,
 			);
 			name = ReattachWatch;
+			packageProductDependencies = (
+				A1C0FFEE0000000000000036 /* ReattachNoise */,
+			);
 			productName = ReattachWatch;
 			productReference = A1C0FFEE0000000000000002 /* ReattachWatch.app */;
 			productType = "com.apple.product-type.application";
@@ -421,6 +433,9 @@
 			dependencies = (
 			);
 			name = ReattachWidgets;
+			packageProductDependencies = (
+				A1C0FFEE0000000000000034 /* ReattachNoise */,
+			);
 			productName = ReattachWidgets;
 			productReference = DAA9A1B1112375A6CA33F74D /* ReattachWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -1007,6 +1022,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 7AK92UN63W;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ReattachWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Reattach;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = tokyo.kumabook.tmux.reattach;
@@ -1036,6 +1052,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 7AK92UN63W;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ReattachWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Reattach;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = tokyo.kumabook.tmux.reattach;
@@ -1134,6 +1151,18 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A1C0FFEE0000000000000031 /* ReattachNoise */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReattachNoise;
+		};
+		A1C0FFEE0000000000000034 /* ReattachNoise */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReattachNoise;
+		};
+		A1C0FFEE0000000000000036 /* ReattachNoise */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReattachNoise;
+		};
+		A1C0FFEE0000000000000038 /* ReattachNoise */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ReattachNoise;
 		};

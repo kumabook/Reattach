@@ -7,6 +7,9 @@ struct WatchConnection: Codable, Equatable {
     let token: String
     let accessClientID: String?
     let accessClientSecret: String?
+    /// Set for servers reached over Noise, where `serverURL` is the Noise channel URL.
+    var machineKey: String? = nil
+    var deviceKey: String? = nil
 }
 
 struct PromptChoice: Codable, Hashable {

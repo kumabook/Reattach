@@ -1,7 +1,9 @@
 //! Experimental client for Reattach Relay. reattachd keeps one outbound
 //! WebSocket to the relay, which forwards each device connection as frames
 //! `[kind u8][connection u32 BE][payload]`. Every connection runs its own Noise
-//! session, so the relay only ever handles ciphertext.
+//! session, so the relay only ever handles ciphertext. `EXCHANGE` carries a
+//! one-shot request from a device that cannot hold a WebSocket (see
+//! `Endpoint::exchange`); the reply goes back as one `EXCHANGE` frame, empty when rejected.
 
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -21,6 +23,7 @@ use crate::noise::Endpoint;
 const OPEN: u8 = 0;
 const DATA: u8 = 1;
 const CLOSE: u8 = 2;
+const EXCHANGE: u8 = 3;
 const HEADER_LEN: usize = 5;
 const QUEUE_LEN: usize = 64;
 const MAX_CONNECTIONS: usize = 32;
@@ -204,6 +207,14 @@ where
                         },
                         CLOSE => {
                             connections.remove(&connection);
+                            None
+                        }
+                        EXCHANGE => {
+                            let (endpoint, outgoing, message) = (endpoint.clone(), outgoing.clone(), payload.to_vec());
+                            tokio::spawn(async move {
+                                let reply = endpoint.exchange(&message).await.unwrap_or_default();
+                                let _ = outgoing.send(frame(EXCHANGE, connection, &reply)).await;
+                            });
                             None
                         }
                         _ => None,

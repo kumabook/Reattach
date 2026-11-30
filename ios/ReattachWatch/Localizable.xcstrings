@@ -150,6 +150,40 @@
           }
         }
       }
+    },
+    "The server isn't connected to Reattach Anywhere.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server isn't connected to Reattach Anywhere."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーが Reattach Anywhere につながっていません。"
+          }
+        }
+      }
+    },
+    "Reattach Anywhere subscription required. Open Reattach on iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere subscription required. Open Reattach on iPhone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere のサブスクリプションが必要です。iPhone で Reattach を開いてください。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

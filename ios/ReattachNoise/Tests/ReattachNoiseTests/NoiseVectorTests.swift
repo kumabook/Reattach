@@ -110,3 +110,13 @@ func hex(_ string: String) -> Data {
     }
     return data
 }
+
+final class NoiseExchangeURLTests: XCTestCase {
+    func testExchangeURLsFollowTheChannelURL() {
+        XCTAssertEqual(NoiseExchange.url(for: URL(string: "wss://relay.example/machines/abc_DEF-123456789/devices")!),
+                       URL(string: "https://relay.example/machines/abc_DEF-123456789/exchange"))
+        XCTAssertEqual(NoiseExchange.url(for: URL(string: "ws://mac.local:8788/noise")!),
+                       URL(string: "http://mac.local:8788/noise/exchange"))
+        XCTAssertNil(NoiseExchange.url(for: URL(string: "https://host.example")!))
+    }
+}
