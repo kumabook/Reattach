@@ -210,11 +210,13 @@ REATTACHD_TLS_CERT=/path/to/cert.pem REATTACHD_TLS_KEY=/path/to/key.pem reattach
 
 #### Local network
 
-Use your machine's local IP address directly. No additional setup required.
+Use your machine's local IP address directly. Set `REATTACHD_BIND_ADDR=0.0.0.0` in the service file above so reattachd accepts connections from other devices.
 
 ```
 URL: http://192.168.x.x:8787
 ```
+
+> **Not encrypted.** Plain HTTP sends your terminal contents and device token as readable text, so anyone else on the same Wi-Fi can read them and use the token to run commands on your machine. Use this only on a network you trust, such as your home. On shared networks (offices, cafes, hotels), use Tailscale instead.
 
 > The iOS app sets `NSAllowsLocalNetworking` so plain HTTP is permitted to RFC1918 addresses (`10.x.x.x`, `192.168.x.x`, `172.16–31.x.x`) for local development. This exception does **not** cover Tailscale's `100.64.0.0/10` range — connect over Tailscale via `--tailscale` (HTTPS) instead.
 

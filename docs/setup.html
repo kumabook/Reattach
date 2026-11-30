@@ -388,8 +388,11 @@ sudo systemctl start reattachd</code></pre>
                     <h2 style="font-size: 1.2rem; margin-top: 24px; border: none; padding: 0;">Local Network</h2>
 
                     <h3>Direct connection</h3>
-                    <p>Use your machine's local IP address directly. No additional setup required.</p>
+                    <p>Use your machine's local IP address directly. Set <code>REATTACHD_BIND_ADDR</code> to <code>0.0.0.0</code> in the service file above so reattachd accepts connections from other devices.</p>
                     <pre><code>URL: http://192.168.x.x:8787</code></pre>
+                    <div class="note" style="background: rgba(255, 149, 0, 0.1); border-color: rgba(255, 149, 0, 0.3);">
+                        <p><strong>⚠️ Not encrypted.</strong> Plain HTTP sends your terminal contents and device token as readable text, so anyone else on the same Wi-Fi can read them and use the token to run commands on your machine. Use this only on a network you trust, such as your home. On shared networks (offices, cafes, hotels), use Tailscale instead.</p>
+                    </div>
 
                     <h3>VPN</h3>
                     <p>If you have a VPN setup, use the machine's IP address on the VPN network.</p>

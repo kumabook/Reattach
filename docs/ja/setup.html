@@ -397,8 +397,11 @@ sudo systemctl start reattachd</code></pre>
                     <h2 style="font-size: 1.2rem; margin-top: 24px; border: none; padding: 0;">ローカルネットワーク</h2>
 
                     <h3>直接接続</h3>
-                    <p>マシンのローカルIPアドレスを直接使用します。追加の設定は不要です。</p>
+                    <p>マシンのローカルIPアドレスを直接使用します。ほかの端末からの接続を受け付けるよう、上のサービス設定ファイルで <code>REATTACHD_BIND_ADDR</code> を <code>0.0.0.0</code> にしてください。</p>
                     <pre><code>URL: http://192.168.x.x:8787</code></pre>
+                    <div class="note" style="background: rgba(255, 149, 0, 0.1); border-color: rgba(255, 149, 0, 0.3);">
+                        <p><strong>⚠️ 通信は暗号化されません。</strong>HTTP のままなので、ターミナルの内容と端末のトークンがそのまま読める形で流れます。同じ Wi-Fi にいるほかの人がそれを読み取り、トークンを使ってあなたのマシンでコマンドを実行できてしまいます。自宅など信頼できるネットワークだけで使ってください。職場・カフェ・ホテルなど共有のネットワークでは Tailscale を使ってください。</p>
+                    </div>
 
                     <h3>VPN</h3>
                     <p>VPNを設定している場合は、VPNネットワーク上のマシンのIPアドレスを使用します。</p>
