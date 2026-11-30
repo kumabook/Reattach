@@ -112,7 +112,7 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - Store: new text and screenshots uploaded with deliver (fastlane 2.242.0). iPhone 6.9", iPhone Duo (outer display, with the pane layout on the opened inner display in landscape), iPad 13" and Apple Watch 46mm; six images per device and locale, two for Watch. The product page header and search result image (universal 5244x2950) was uploaded and placed with `fastlane/upload_creative_assets.rb`, since deliver does not support it yet.
 - Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `685d543c-2ec4-42a1-84f4-e8e6a61bf0ca`.
 - At release, revert `1279335` to publish the new top page.
-- Approved and released manually, iOS only. The top page revert waits until Mac 2.1.0 is released.
+- Approved and released manually, iOS only. The top page revert waited until Mac 2.1.0 was released.
 
 ### Mac 2.1.0 (4)
 
@@ -120,6 +120,7 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - Archived locally and uploaded with `xcodebuild -exportArchive` (destination `upload`). Created the 2.1.0 version through the API, uploaded the descriptions and promotional text from `macos/AppStore/` and wrote the what's new text. Screenshots were inherited from 2.0.1.
 - Review notes updated for 2.1.0 and the rotated Cloudflare Access secret.
 - Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `68d88ecd-6f14-48c9-93d2-7a94cd93c659`.
+- Approved and released manually on 2026-11-30, together with iOS 2.1.1. Reverted `1279335` to publish the new top page.
 
 ## Submission record — 2026-11-30 (iOS 2.1.1)
 
@@ -131,3 +132,4 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - Sheet buttons are xmark / checkmark icons so they join the toolbar side bar on iPhone Duo. The widget shows the update time on the unread row instead of a relative time.
 - Release notes from `fastlane/metadata`; screenshots inherited from 2.1.0. Review notes carried over from 2.1.0 with the 2.1.1 changes added, and the setup URL QR attached again. The review server responds through Cloudflare.
 - Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `5193fb0f-07b4-4eb6-9971-e01938e6d8da`.
+- Approved and released manually on 2026-11-30.
