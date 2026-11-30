@@ -3,7 +3,17 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "durable_objects": {
-    "bindings": [{ "name": "MACHINES", "class_name": "Machine" }]
+    "bindings": [
+      { "name": "MACHINES", "class_name": "Machine" },
+      { "name": "SUBSCRIPTIONS", "class_name": "Subscription" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Machine"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Machine"] },
+    { "tag": "v2", "new_sqlite_classes": ["Subscription"] }
+  ],
+  "vars": {
+    "BUNDLE_ID": "tokyo.kumabook.tmux.reattach",
+    "RELAY_PRODUCT_ID": "tokyo.kumabook.tmux.reattach.relay.monthly"
+  }
 }

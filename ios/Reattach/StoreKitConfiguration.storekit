@@ -81,7 +81,53 @@
     ]
   },
   "subscriptionGroups" : [
+    {
+      "id" : "22644537",
+      "localizations" : [
 
+      ],
+      "name" : "Reattach Anywhere",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "1.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6840943324",
+          "introductoryOffer" : {
+            "internalID" : "2",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1M"
+          },
+          "localizations" : [
+            {
+              "description" : "Reach your tmux from anywhere, end-to-end encrypted.",
+              "displayName" : "Reattach Anywhere",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "どこからでも tmux へ。通信は端末どうしで暗号化。",
+              "displayName" : "Reattach Anywhere",
+              "locale" : "ja"
+            }
+          ],
+          "productID" : "tokyo.kumabook.tmux.reattach.relay.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Relay Monthly",
+          "subscriptionGroupID" : "22644537",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
   ],
   "version" : {
     "major" : 4,

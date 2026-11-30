@@ -61,8 +61,11 @@ enum Commands {
         /// Tailscale is detected automatically when omitted.
         #[arg(long)]
         url: Option<String>,
-        /// Connect through Reattach Relay at this wss:// URL instead. The relay only forwards
-        /// end-to-end encrypted traffic, so this computer needs no inbound connection.
+        /// Connect through Reattach Anywhere (subscription in the app): no VPN, domain, or
+        /// inbound connection needed, and traffic is end-to-end encrypted.
+        #[arg(long, conflicts_with_all = ["url", "relay"])]
+        anywhere: bool,
+        /// Like --anywhere, but through the relay at this wss:// URL, such as one you host yourself
         #[arg(long, conflicts_with = "url")]
         relay: Option<String>,
         /// Do not install the background service
@@ -332,6 +335,7 @@ async fn main() {
     match cli.command {
         Some(Commands::Init {
             url,
+            anywhere,
             relay,
             no_service,
             no_hooks,
@@ -341,7 +345,11 @@ async fn main() {
                 data_dir,
                 init::InitOptions {
                     url,
-                    relay,
+                    relay: if anywhere {
+                        Some(relay::ANYWHERE_URL.to_string())
+                    } else {
+                        relay
+                    },
                     service: !no_service,
                     hooks: !no_hooks,
                     yes,
@@ -1207,9 +1215,9 @@ async fn run_daemon(
         let endpoint = noise::Endpoint::new(key, app.clone(), auth_service.clone());
         if let Some(relay_url) = relay_url {
             let identity =
-                relay::load_or_create_identity(&data_dir).expect("Failed to load the relay identity");
+                relay::load_or_create_identity(&data_dir).expect("Failed to load the Reattach Anywhere identity");
             tracing::info!(
-                "Relay enabled: devices connect to {}",
+                "Reattach Anywhere enabled: devices connect to {}",
                 relay::device_url(&relay_url, &identity)
             );
             relay::spawn(relay_url, identity, endpoint.clone());

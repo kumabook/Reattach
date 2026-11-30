@@ -20,6 +20,19 @@ class PurchaseManager {
 
     private let productId = "tokyo.kumabook.tmux.reattach.pro"
     private var product: Product?
+
+    static let relayProductId = "tokyo.kumabook.tmux.reattach.relay.monthly"
+    private(set) var relayProduct: Product?
+    private(set) var isRelayTrialAvailable = false
+    /// The current Reattach Relay entitlement, as the relay needs it to cover a machine.
+    private(set) var relayEntitlement: RelayEntitlement?
+
+    struct RelayEntitlement: Equatable {
+        let originalTransactionID: UInt64
+        let signedTransaction: String
+    }
+
+    var isRelaySubscribed: Bool { relayEntitlement != nil }
     private var updateListenerTask: Task<Void, Error>?
 
     #if DEBUG
@@ -66,8 +79,13 @@ class PurchaseManager {
 
     func loadProducts() async {
         do {
-            let products = try await Product.products(for: [productId])
-            product = products.first
+            let products = try await Product.products(for: [productId, Self.relayProductId])
+            product = products.first { $0.id == productId }
+            relayProduct = products.first { $0.id == Self.relayProductId }
+            if let subscription = relayProduct?.subscription {
+                isRelayTrialAvailable = await subscription.isEligibleForIntroOffer
+                    && subscription.introductoryOffer != nil
+            }
         } catch {
             errorMessage = String(localized: "Failed to load products: \(error.localizedDescription)")
         }
@@ -76,6 +94,16 @@ class PurchaseManager {
     // MARK: - Purchase
 
     func purchase() async -> Bool {
+        await purchase(product)
+    }
+
+    func purchaseRelay() async -> Bool {
+        let purchased = await purchase(relayProduct)
+        if purchased { isRelayTrialAvailable = false }
+        return purchased
+    }
+
+    private func purchase(_ product: Product?) async -> Bool {
         guard let product else {
             errorMessage = String(localized: "Product not available")
             return false
@@ -140,18 +168,23 @@ class PurchaseManager {
     }
 
     private func updatePurchasedStatus() async {
+        var purchased = false
+        var relay: RelayEntitlement?
         for await result in Transaction.currentEntitlements {
             do {
                 let transaction = try checkVerified(result)
                 if transaction.productID == productId {
-                    isPurchased = true
-                    return
+                    purchased = true
+                } else if transaction.productID == Self.relayProductId, transaction.revocationDate == nil {
+                    relay = RelayEntitlement(originalTransactionID: transaction.originalID,
+                                             signedTransaction: result.jwsRepresentation)
                 }
             } catch {
                 print("Entitlement verification failed: \(error)")
             }
         }
-        isPurchased = false
+        isPurchased = purchased
+        relayEntitlement = relay
     }
 
     nonisolated private func checkVerified<T>(_ result: VerificationResult<T>) throws -> T {
@@ -171,6 +204,10 @@ class PurchaseManager {
 
     var productName: String? {
         product?.displayName
+    }
+
+    var relayPrice: String? {
+        relayProduct?.displayPrice
     }
 }
 

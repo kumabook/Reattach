@@ -141,6 +141,10 @@ class ServerConfigManager {
     }
 
     func removeServer(_ serverId: String) {
+        if let relay = servers.first(where: { $0.id == serverId })?.relay,
+           !servers.contains(where: { $0.id != serverId && $0.relay?.url == relay.url }) {
+            Task { await RelayConnections.shared.detachSubscription(from: relay.url) }
+        }
         RelayConnections.shared.disconnect(serverId)
         NoiseKeyStore.delete(for: serverId)
         servers.removeAll { $0.id == serverId }

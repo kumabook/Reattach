@@ -95,7 +95,10 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
         warn(&format!("Could not save the server URL: {}", e));
     }
     if let Err(e) = crate::relay::save_url(&data_dir, connection.relay_url()) {
-        warn(&format!("Could not save the relay URL: {}", e));
+        warn(&format!(
+            "Could not save the Reattach Anywhere setting: {}",
+            e
+        ));
     }
     let relay_changed = previous_relay.as_deref() != connection.relay_url();
 
@@ -109,7 +112,9 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
         println!("    Start it yourself with: {}", command);
     } else if is_listening(&connection.local_addr(port)) {
         if relay_changed {
-            warn("reattachd is already running. Restart it to apply the relay setting.");
+            warn(
+                "reattachd is already running. Restart it to apply the Reattach Anywhere setting.",
+            );
         } else {
             done("reattachd is already running");
         }
@@ -250,7 +255,7 @@ fn detect_connection(
         let key = crate::noise::load_or_create_key(data_dir)
             .map_err(|e| format!("Could not create the encryption key: {}", e))?;
         let identity = crate::relay::load_or_create_identity(data_dir)
-            .map_err(|e| format!("Could not create the relay identity: {}", e))?;
+            .map_err(|e| format!("Could not create the Reattach Anywhere identity: {}", e))?;
         let pairing_url = crate::relay::pairing_url(&url, &identity, &key.public);
         return Ok(Connection::Relay { url, pairing_url });
     }
@@ -268,7 +273,9 @@ fn detect_connection(
                then run `reattachd init` again.\n\
              • Cloudflare Tunnel or another HTTPS proxy: run\n  \
                `reattachd init --url https://your-host.example.com`\n  \
-               Guide: {}\n\n\
+               Guide: {}\n\
+             • Reattach Anywhere (subscription in the app, nothing else to set up): run\n  \
+               `reattachd init --anywhere`\n\n\
              Setup guide: {}",
             e, CLOUDFLARE_GUIDE, SETUP_GUIDE
         )

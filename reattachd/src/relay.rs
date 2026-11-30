@@ -31,8 +31,10 @@ const PING: &str = "ping";
 const PONG: &str = "pong";
 const IDENTITY_FILE: &str = "relay_identity.json";
 const URL_FILE: &str = "relay_url";
+// TODO: switch to the production domain before release.
+pub const ANYWHERE_URL: &str = "wss://reattach-relay.reattach-relay.workers.dev";
 
-/// The relay `reattachd init --relay` chose; `REATTACHD_RELAY_URL` overrides it.
+/// The relay `reattachd init --anywhere` or `--relay` chose; `REATTACHD_RELAY_URL` overrides it.
 pub fn configured_url(data_dir: &Path) -> Option<String> {
     std::env::var("REATTACHD_RELAY_URL")
         .ok()
@@ -115,12 +117,12 @@ pub fn spawn(relay_url: String, identity: Identity, endpoint: Endpoint) {
         loop {
             match connect(&relay_url, &identity).await {
                 Ok(socket) => {
-                    tracing::info!("Connected to the relay");
+                    tracing::info!("Connected to Reattach Anywhere");
                     backoff = Duration::from_secs(1);
                     run(socket, &endpoint, PING_INTERVAL).await;
-                    tracing::warn!("Disconnected from the relay");
+                    tracing::warn!("Disconnected from Reattach Anywhere");
                 }
-                Err(error) => tracing::warn!("Relay connection failed: {}", error),
+                Err(error) => tracing::warn!("Reattach Anywhere connection failed: {}", error),
             }
             tokio::time::sleep(backoff).await;
             backoff = (backoff * 2).min(Duration::from_secs(60));
@@ -220,7 +222,7 @@ where
             }
             _ = ping.tick() => {
                 if awaiting_pong {
-                    tracing::warn!("The relay stopped answering pings");
+                    tracing::warn!("Reattach Anywhere stopped answering pings");
                     break;
                 }
                 if sink.send(Frame::Text(PING.into())).await.is_err() {

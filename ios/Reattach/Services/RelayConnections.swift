@@ -23,9 +23,25 @@ extension NoiseChannelError: @retroactive LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .machineOffline:
-            String(localized: "The server isn't connected to Reattach Relay. Make sure reattachd is running on it.")
+            String(localized: "The server isn't connected to Reattach Anywhere. Make sure reattachd is running on it.")
+        case .subscriptionRequired:
+            String(localized: "This server needs a Reattach Anywhere subscription.")
         default:
             nil
+        }
+    }
+}
+
+enum RelaySubscriptionError: LocalizedError {
+    case limitReached(Int)
+    case failed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .limitReached(let limit):
+            String(localized: "Your Reattach Anywhere subscription already covers \(limit) servers. Remove one of them in Reattach to use it here.")
+        case .failed(let message):
+            message
         }
     }
 }
@@ -49,16 +65,25 @@ final class RelayConnections {
 
     func channel(for server: ServerConfig) async throws -> NoiseChannel {
         guard let relay = server.relay else { throw APIError.invalidURL }
+        do {
+            return try await openChannel(server.id, relay)
+        } catch NoiseChannelError.subscriptionRequired where PurchaseManager.shared.isRelaySubscribed {
+            try await attachSubscription(to: relay.url)
+            return try await openChannel(server.id, relay)
+        }
+    }
+
+    private func openChannel(_ id: String, _ relay: ServerConfig.Relay) async throws -> NoiseChannel {
         for _ in 0..<2 {
-            let task = channels[server.id] ?? connect(server.id, relay)
+            let task = channels[id] ?? connect(id, relay)
             do {
                 let channel = try await task.value
                 if await !channel.isClosed { return channel }
             } catch {
-                if channels[server.id] == task { channels[server.id] = nil }
+                if channels[id] == task { channels[id] = nil }
                 throw error
             }
-            if channels[server.id] == task { channels[server.id] = nil }
+            if channels[id] == task { channels[id] = nil }
         }
         throw NoiseChannelError.closed
     }
@@ -83,8 +108,51 @@ final class RelayConnections {
         Task { try? await task.value.close() }
     }
 
+    /// Puts the machine behind `url` under this Apple ID's Reattach Anywhere subscription.
+    func attachSubscription(to url: URL) async throws {
+        guard let entitlement = PurchaseManager.shared.relayEntitlement else {
+            throw NoiseChannelError.subscriptionRequired
+        }
+        let (status, body) = try await sendSubscription(entitlement, to: url, method: "POST")
+        switch status {
+        case 200: return
+        case 402: throw NoiseChannelError.subscriptionRequired
+        case 409: throw RelaySubscriptionError.limitReached(body["limit"] as? Int ?? 0)
+        default:
+            throw RelaySubscriptionError.failed(body["error"] as? String
+                ?? String(localized: "Reattach Anywhere returned an error: \(status)"))
+        }
+    }
+
+    /// Frees the machine's slot in the subscription when this server is removed.
+    func detachSubscription(from url: URL) async {
+        guard let entitlement = PurchaseManager.shared.relayEntitlement else { return }
+        _ = try? await sendSubscription(entitlement, to: url, method: "DELETE")
+    }
+
+    private func sendSubscription(_ entitlement: PurchaseManager.RelayEntitlement, to url: URL,
+                                  method: String) async throws -> (Int, [String: Any]) {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw APIError.invalidURL }
+        components.scheme = components.scheme?.lowercased() == "ws" ? "http" : "https"
+        components.path = components.path.replacingOccurrences(of: "/devices", with: "/subscription")
+        guard let endpoint = components.url else { throw APIError.invalidURL }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "transaction_id": String(entitlement.originalTransactionID),
+            "signed_transaction": entitlement.signedTransaction,
+        ])
+        let (data, response) = try await urlSession.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        return (status, (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:])
+    }
+
     /// Pairs a new device key over a one-off channel; an unpaired key may only call `POST /register`.
     func pair(_ pairing: RelayPairing, setupToken: String, deviceName: String, serverName: String) async throws -> ServerConfig {
+        if PurchaseManager.shared.isRelaySubscribed {
+            try await attachSubscription(to: pairing.url)
+        }
         let deviceKey = NoiseKeyPair()
         let channel = try await NoiseChannel.connect(url: pairing.url, machineKey: pairing.machineKey,
                                                      device: deviceKey, urlSession: urlSession)

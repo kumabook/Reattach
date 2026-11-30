@@ -6,6 +6,7 @@
 import SwiftUI
 import AVFoundation
 import WebKit
+import ReattachNoise
 
 struct ScannedServer: Identifiable {
     let id = UUID()
@@ -27,6 +28,8 @@ struct QRScannerView: View {
     @State private var serverName: String = ""
     @State private var cfAccessClientId: String = ""
     @State private var cfAccessClientSecret: String = ""
+    @State private var pendingRelay: (pairing: RelayPairing, setupToken: String)?
+    @State private var showRelaySubscription = false
 
     var body: some View {
         NavigationStack {
@@ -123,6 +126,18 @@ struct QRScannerView: View {
                     }
                 )
             }
+            .sheet(isPresented: $showRelaySubscription, onDismiss: {
+                if pendingRelay != nil {
+                    pendingRelay = nil
+                    isScanning = true
+                }
+            }) {
+                RelaySubscriptionView {
+                    guard let pending = pendingRelay else { return }
+                    pendingRelay = nil
+                    registerRelayDevice(pending.pairing, setupToken: pending.setupToken)
+                }
+            }
             .fullScreenCover(isPresented: $showCloudflareAuth) {
                 if let serverURL = pendingServerURL {
                     CloudflareAuthView(
@@ -189,6 +204,10 @@ struct QRScannerView: View {
                 AppDelegate.shared?.setupNotifications()
                 AppDelegate.shared?.registerDeviceTokenWithServer()
                 dismiss()
+            } catch NoiseChannelError.subscriptionRequired {
+                isRegistering = false
+                pendingRelay = (relay, setupToken)
+                showRelaySubscription = true
             } catch {
                 isRegistering = false
                 errorMessage = error.localizedDescription

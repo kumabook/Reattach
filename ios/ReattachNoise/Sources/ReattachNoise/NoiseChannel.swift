@@ -6,6 +6,7 @@ public enum NoiseChannelError: Error, Equatable {
     case streamClosed(String?)
     /// The relay has no live connection from the machine.
     case machineOffline
+    case subscriptionRequired
 }
 
 private let machineOfflineReason = Data("machine offline".utf8)
@@ -63,8 +64,11 @@ public actor NoiseChannel {
             return channel
         } catch {
             task.cancel(with: .protocolError, reason: nil)
-            if (task.response as? HTTPURLResponse)?.statusCode == 503 { throw NoiseChannelError.machineOffline }
-            throw error
+            switch (task.response as? HTTPURLResponse)?.statusCode {
+            case 503: throw NoiseChannelError.machineOffline
+            case 402: throw NoiseChannelError.subscriptionRequired
+            default: throw error
+            }
         }
     }
 

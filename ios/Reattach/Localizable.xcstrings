@@ -3859,19 +3859,308 @@
         }
       }
     },
-    "The server isn't connected to Reattach Relay. Make sure reattachd is running on it.": {
+    "The server isn't connected to Reattach Anywhere. Make sure reattachd is running on it.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server isn't connected to Reattach Relay. Make sure reattachd is running on it."
+            "value": "The server isn't connected to Reattach Anywhere. Make sure reattachd is running on it."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サーバーが Reattach Relay につながっていません。サーバーで reattachd が動いているか確認してください。"
+            "value": "サーバーが Reattach Anywhere につながっていません。サーバーで reattachd が動いているか確認してください。"
+          }
+        }
+      }
+    },
+    "This server needs a Reattach Anywhere subscription.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server needs a Reattach Anywhere subscription."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーを使うには Reattach Anywhere のサブスクリプションが必要です。"
+          }
+        }
+      }
+    },
+    "Your Reattach Anywhere subscription already covers %lld servers. Remove one of them in Reattach to use it here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Reattach Anywhere subscription already covers %lld servers. Remove one of them in Reattach to use it here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere のサブスクリプションは、すでに %lld 台のサーバーで使われています。ここで使うには、Reattach からどれか 1 台を削除してください。"
+          }
+        }
+      }
+    },
+    "Reattach Anywhere returned an error: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere returned an error: %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere がエラーを返しました: %lld"
+          }
+        }
+      }
+    },
+    "Reattach Anywhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere"
+          }
+        }
+      }
+    },
+    "Reach your tmux from anywhere, with nothing to set up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reach your tmux from anywhere, with nothing to set up"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定なしで、どこからでも tmux へ"
+          }
+        }
+      }
+    },
+    "No VPN or Domain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No VPN or Domain"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN もドメインも不要"
+          }
+        }
+      }
+    },
+    "End-to-End Encrypted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End-to-End Encrypted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エンドツーエンド暗号化"
+          }
+        }
+      }
+    },
+    "Only your iPhone and your machine hold the keys. The relay can't read what passes through it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only your iPhone and your machine hold the keys. The relay can't read what passes through it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鍵を持つのはあなたの iPhone とマシンだけ。中継サーバーには中身が見えません。"
+          }
+        }
+      }
+    },
+    "Up to 3 Servers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 3 Servers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバー 3 台まで"
+          }
+        }
+      }
+    },
+    "One subscription covers up to three machines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One subscription covers up to three machines"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 つのサブスクリプションで 3 台まで使えます"
+          }
+        }
+      }
+    },
+    "Try Free for 1 Month": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Free for 1 Month"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 か月無料で試す"
+          }
+        }
+      }
+    },
+    "Subscribe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscribe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録する"
+          }
+        }
+      }
+    },
+    "Free for 1 month, then %@ per month. Cancel anytime.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free for 1 month, then %@ per month. Cancel anytime."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 か月無料、その後は月額 %@。いつでも解約できます。"
+          }
+        }
+      }
+    },
+    "%@ per month. Cancel anytime.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per month. Cancel anytime."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "月額 %@。いつでも解約できます。"
+          }
+        }
+      }
+    },
+    "Terms of Use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of Use"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用規約"
+          }
+        }
+      }
+    },
+    "Privacy Policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーポリシー"
+          }
+        }
+      }
+    },
+    "Run reattachd init --anywhere and scan the QR code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run reattachd init --anywhere and scan the QR code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reattachd init --anywhere を実行して QR コードを読み取るだけ"
           }
         }
       }
