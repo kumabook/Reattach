@@ -2726,23 +2726,6 @@
         }
       }
     },
-    "reattachd init uses Tailscale when it is installed. For Cloudflare Tunnel, add --url https://your-host.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reattachd init uses Tailscale when it is installed. For Cloudflare Tunnel, add --url https://your-host."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reattachd init は、Tailscale が入っていれば自動で使います。Cloudflare Tunnel を使う場合は --url https://あなたのホスト を付けてください。"
-          }
-        }
-      }
-    },
     "Scan the QR code it shows": {
       "extractionState": "manual",
       "localizations": {
@@ -4161,6 +4144,329 @@
           "stringUnit": {
             "state": "translated",
             "value": "reattachd init --anywhere を実行して QR コードを読み取るだけ"
+          }
+        }
+      }
+    },
+    "Also reach the computer over mobile data or other Wi-Fi.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also reach the computer over mobile data or other Wi-Fi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モバイル回線やほかの Wi-Fi からも、コンピュータにつなぎます。"
+          }
+        }
+      }
+    },
+    "At home only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At home only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家の中だけ"
+          }
+        }
+      }
+    },
+    "Connects through Reattach Anywhere, a subscription in this app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connects through Reattach Anywhere, a subscription in this app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere（このアプリのサブスクリプション）でつなぎます。"
+          }
+        }
+      }
+    },
+    "Connects through Reattach Anywhere: %@ per month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connects through Reattach Anywhere: %@ per month."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere でつなぎます。月額 %@ です。"
+          }
+        }
+      }
+    },
+    "Connects through Reattach Anywhere: free for 1 month, then %@ per month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connects through Reattach Anywhere: free for 1 month, then %@ per month."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere でつなぎます。1 か月無料、その後は月額 %@ です。"
+          }
+        }
+      }
+    },
+    "First month free, then %@ per month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First month free, then %@ per month."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の 1 か月は無料、その後は月額 %@。"
+          }
+        }
+      }
+    },
+    "First month free.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First month free."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の 1 か月は無料。"
+          }
+        }
+      }
+    },
+    "How do you want to connect?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How do you want to connect?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どうつなぎますか？"
+          }
+        }
+      }
+    },
+    "If you use Tailscale. Install it on the computer and this iPhone, and turn on HTTPS certificates in the Tailscale admin console.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you use Tailscale. Install it on the computer and this iPhone, and turn on HTTPS certificates in the Tailscale admin console."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tailscale を使っている場合に。コンピュータとこの iPhone に入れ、Tailscale の管理画面で HTTPS 証明書を有効にしてください。"
+          }
+        }
+      }
+    },
+    "Keep this iPhone on the same Wi-Fi as the computer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep this iPhone on the same Wi-Fi as the computer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この iPhone をコンピュータと同じ Wi-Fi につないでおいてください。"
+          }
+        }
+      }
+    },
+    "On the go too": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the go too"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外出先からも"
+          }
+        }
+      }
+    },
+    "Reattach's service for reaching your computer on the go. No VPN or domain needed. Traffic passes through Reattach's servers, but it's encrypted, so its contents can't be seen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach's service for reaching your computer on the go. No VPN or domain needed. Traffic passes through Reattach's servers, but it's encrypted, so its contents can't be seen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外出先からコンピュータにつなぐための、Reattach のサービスです。VPN やドメインはいりません。通信は Reattach のサーバーを通りますが、暗号化されているので中身は見られません。"
+          }
+        }
+      }
+    },
+    "Replace https://your-host with your tunnel's HTTPS address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace https://your-host with your tunnel's HTTPS address."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://your-host は、トンネルの HTTPS のアドレスに置き換えてください。"
+          }
+        }
+      }
+    },
+    "Serve reattachd over HTTPS with Cloudflare Tunnel or another proxy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serve reattachd over HTTPS with Cloudflare Tunnel or another proxy."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloudflare Tunnel などで、reattachd を HTTPS で公開します。"
+          }
+        }
+      }
+    },
+    "Use Reattach Anywhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Reattach Anywhere"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere を使う"
+          }
+        }
+      }
+    },
+    "Use Tailscale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Tailscale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tailscale を使う"
+          }
+        }
+      }
+    },
+    "Use your own domain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use your own domain"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分のドメインを使う"
+          }
+        }
+      }
+    },
+    "Where will you use it?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where will you use it?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どこで使いますか？"
+          }
+        }
+      }
+    },
+    "While this iPhone is on the same Wi-Fi as the computer. The quickest way to try Reattach.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While this iPhone is on the same Wi-Fi as the computer. The quickest way to try Reattach."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この iPhone がコンピュータと同じ Wi-Fi にいるときに使います。いちばん手軽に試せます。"
           }
         }
       }

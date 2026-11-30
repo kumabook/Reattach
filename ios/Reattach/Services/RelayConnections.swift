@@ -46,6 +46,12 @@ enum RelaySubscriptionError: LocalizedError {
     }
 }
 
+extension URL {
+    /// Relay device URLs end in `/machines/<id>/devices`; on the local network the app talks to
+    /// reattachd's `/noise` endpoint directly, with no relay or subscription.
+    var isRelayDeviceURL: Bool { path.hasPrefix("/machines/") }
+}
+
 extension Data {
     init?(base64URLEncoded string: String) {
         var base64 = string.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
@@ -150,7 +156,7 @@ final class RelayConnections {
 
     /// Pairs a new device key over a one-off channel; an unpaired key may only call `POST /register`.
     func pair(_ pairing: RelayPairing, setupToken: String, deviceName: String, serverName: String) async throws -> ServerConfig {
-        if PurchaseManager.shared.isRelaySubscribed {
+        if pairing.url.isRelayDeviceURL, PurchaseManager.shared.isRelaySubscribed {
             try await attachSubscription(to: pairing.url)
         }
         let deviceKey = NoiseKeyPair()

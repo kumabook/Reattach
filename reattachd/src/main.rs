@@ -4,6 +4,7 @@ mod apns;
 mod attention;
 mod auth;
 mod init;
+mod lan;
 mod noise;
 mod relay;
 mod codex_attention;
@@ -68,6 +69,10 @@ enum Commands {
         /// Like --anywhere, but through the relay at this wss:// URL, such as one you host yourself
         #[arg(long, conflicts_with = "url")]
         relay: Option<String>,
+        /// Connect only from the same Wi-Fi: your phone reaches this computer directly,
+        /// end-to-end encrypted, with nothing else to set up.
+        #[arg(long, conflicts_with_all = ["url", "relay", "anywhere"])]
+        lan: bool,
         /// Do not install the background service
         #[arg(long)]
         no_service: bool,
@@ -337,6 +342,7 @@ async fn main() {
             url,
             anywhere,
             relay,
+            lan,
             no_service,
             no_hooks,
             yes,
@@ -350,6 +356,7 @@ async fn main() {
                     } else {
                         relay
                     },
+                    lan,
                     service: !no_service,
                     hooks: !no_hooks,
                     yes,
@@ -1206,7 +1213,8 @@ async fn run_daemon(
 
     let local_noise = std::env::var_os("REATTACHD_NOISE").is_some();
     let relay_url = relay::configured_url(&data_dir);
-    let app = if local_noise || relay_url.is_some() {
+    let lan = lan::configured(&data_dir);
+    let app = if local_noise || relay_url.is_some() || lan {
         let key = noise::load_or_create_key(&data_dir).expect("Failed to load the Noise key");
         tracing::info!(
             "Noise enabled (machine key {})",
@@ -1221,6 +1229,23 @@ async fn run_daemon(
                 relay::device_url(&relay_url, &identity)
             );
             relay::spawn(relay_url, identity, endpoint.clone());
+        }
+        if lan {
+            let addr = format!("0.0.0.0:{}", lan::port(configured_port()));
+            let router = noise::router(endpoint.clone());
+            tokio::spawn(async move {
+                match tokio::net::TcpListener::bind(&addr).await {
+                    Ok(listener) => {
+                        tracing::info!("Local network pairing enabled on {}", addr);
+                        if let Err(e) = axum::serve(listener, router).await {
+                            tracing::warn!("Local network listener stopped: {}", e);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!("Could not listen on {} for the local network: {}", addr, e)
+                    }
+                }
+            });
         }
         if local_noise {
             tracing::info!("Noise endpoint enabled at /noise");

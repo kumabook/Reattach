@@ -107,6 +107,7 @@ struct QRScannerView: View {
                     cfAccessClientId: $cfAccessClientId,
                     cfAccessClientSecret: $cfAccessClientSecret,
                     showsCloudflareAccess: server.relay == nil,
+                    usesAnywhere: server.relay?.url.isRelayDeviceURL == true,
                     onRegister: {
                         scannedServer = nil
                         if let relay = server.relay {
@@ -321,10 +322,12 @@ struct ServerConfirmView: View {
     @Binding var cfAccessClientId: String
     @Binding var cfAccessClientSecret: String
     var showsCloudflareAccess = true
+    var usesAnywhere = false
     let onRegister: () -> Void
     let onCancel: () -> Void
 
     @State private var showCloudflareFields = false
+    @State private var purchaseManager = PurchaseManager.shared
 
     var body: some View {
         NavigationStack {
@@ -337,6 +340,10 @@ struct ServerConfirmView: View {
                     LabeledContent(String(localized: "URL"), value: serverURL)
                 } header: {
                     Text(String(localized: "Server"))
+                } footer: {
+                    if let anywhereNote {
+                        Text(anywhereNote)
+                    }
                 }
 
                 if showsCloudflareAccess {
@@ -378,6 +385,18 @@ struct ServerConfirmView: View {
                 }
             }
         }
+    }
+}
+
+extension ServerConfirmView {
+    private var anywhereNote: String? {
+        guard usesAnywhere, !purchaseManager.isRelaySubscribed else { return nil }
+        guard let price = purchaseManager.relayPrice else {
+            return String(localized: "Connects through Reattach Anywhere, a subscription in this app.")
+        }
+        return purchaseManager.isRelayTrialAvailable
+            ? String(localized: "Connects through Reattach Anywhere: free for 1 month, then \(price) per month.")
+            : String(localized: "Connects through Reattach Anywhere: \(price) per month.")
     }
 }
 
