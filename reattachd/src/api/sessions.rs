@@ -97,6 +97,8 @@ pub struct CreatedTarget {
 pub struct CreateWindowRequest {
     pub target: String,
     #[serde(default)]
+    pub cwd: String,
+    #[serde(default)]
     pub independent: bool,
 }
 
@@ -114,7 +116,7 @@ pub async fn create_window(
 ) -> Result<(StatusCode, Json<CreatedTarget>), (StatusCode, Json<ErrorResponse>)> {
     creation_result(
         tokio::task::spawn_blocking(move || {
-            tmux::create_window(&payload.target, payload.independent)
+            tmux::create_window(&payload.target, &payload.cwd, payload.independent)
         })
         .await,
     )

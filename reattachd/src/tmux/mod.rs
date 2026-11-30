@@ -22,4 +22,6 @@ pub enum TmuxError {
     Io(#[from] std::io::Error),
     #[error("tmux command failed: {0}")]
     Command(String),
+    #[error("directory not found: {0}")]
+    MissingDirectory(String),
 }

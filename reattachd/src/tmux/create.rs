@@ -18,17 +18,36 @@ fn session_args<'a>(name: &'a str, cwd: &'a str) -> Vec<&'a str> {
     args
 }
 
-pub fn create_window(target: &str, independent: bool) -> Result<String, TmuxError> {
+/// An empty `cwd` opens the window in the target pane's current directory.
+pub fn create_window(target: &str, cwd: &str, independent: bool) -> Result<String, TmuxError> {
     let session = run(&["display-message", "-p", "-t", target, "#{session_id}"])?;
-    let cwd = run(&[
-        "display-message",
-        "-p",
-        "-t",
-        target,
-        "#{pane_current_path}",
-    ])?;
+    let cwd = match cwd.trim() {
+        "" => run(&[
+            "display-message",
+            "-p",
+            "-t",
+            target,
+            "#{pane_current_path}",
+        ])?,
+        requested => existing_directory(requested, std::env::var("HOME").ok().as_deref())?,
+    };
     let destination = format!("{session}:");
     run(&window_args(&destination, &cwd, independent))
+}
+
+// tmux silently falls back to the home directory when `-c` does not exist.
+fn existing_directory(requested: &str, home: Option<&str>) -> Result<String, TmuxError> {
+    let path = match (requested.strip_prefix('~'), home) {
+        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with('/') => {
+            format!("{home}{rest}")
+        }
+        _ => requested.to_owned(),
+    };
+    if std::path::Path::new(&path).is_dir() {
+        Ok(path)
+    } else {
+        Err(TmuxError::MissingDirectory(requested.to_owned()))
+    }
 }
 
 pub(super) fn window_args<'a>(session: &'a str, cwd: &'a str, independent: bool) -> Vec<&'a str> {
@@ -230,6 +249,19 @@ mod tests {
         assert_eq!(&args[args.len() - 2..], &["-c", "/tmp/path with spaces"]);
         assert!(!args.contains(&"claude"));
     }
+    #[test]
+    fn requested_window_directory_expands_home_and_must_exist() {
+        let dir = std::env::temp_dir();
+        let dir = dir.to_str().unwrap().trim_end_matches('/');
+        assert_eq!(existing_directory("~", Some(dir)).unwrap(), dir);
+        assert_eq!(existing_directory(dir, None).unwrap(), dir);
+        assert!(matches!(
+            existing_directory("~/reattach-missing-directory", Some(dir)),
+            Err(TmuxError::MissingDirectory(path)) if path == "~/reattach-missing-directory"
+        ));
+        assert!(existing_directory("~other", Some(dir)).is_err());
+    }
+
     #[test]
     fn independent_window_creation_does_not_select_the_window() {
         let args = window_args("$1:", "/tmp", true);
