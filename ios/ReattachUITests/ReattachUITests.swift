@@ -7,6 +7,19 @@ import XCTest
 
 final class ReattachUITests: XCTestCase {
 
+    /// The waiting menu opens the permission inbox, which shows one pane per page.
+    @MainActor
+    private func openWaitingPane(_ app: XCUIApplication, waiting: XCUIElement, target: String) {
+        waiting.tap()
+        let pane = app.buttons[target]
+        let pager = app.descendants(matching: .any).matching(identifier: "permissionPager").firstMatch
+        for _ in 0..<3 where !pane.waitForExistence(timeout: 2) {
+            pager.swipeLeft()
+        }
+        XCTAssertTrue(pane.exists)
+        pane.tap()
+    }
+
     override func setUpWithError() throws {
         // Put setup code here. This method is called before the invocation of each test method in the class.
 
@@ -287,8 +300,7 @@ final class ReattachUITests: XCTestCase {
     @MainActor
     func testWindowLayoutSelectionAndRotation() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture",
-                               "-show_tmux_window_layout", "NO",
+        app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture", "-autoOpenPermissionInbox", "NO",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let waiting = app.buttons.matching(identifier: "permissionWaitingMenu").firstMatch
@@ -306,8 +318,15 @@ final class ReattachUITests: XCTestCase {
                 app.buttons["Display Mode"].tap()
             }
         }
+        // A launch argument would pin the stored display mode, so reset it through the menu.
         openDisplayMenu()
         XCTAssertTrue(app.buttons["Selected Pane Only"].waitForExistence(timeout: 5))
+        if app.buttons["Match tmux Layout"].isSelected {
+            app.buttons["Selected Pane Only"].tap()
+            XCTAssertTrue(lowerRight.waitForNonExistence(timeout: 5))
+            openDisplayMenu()
+            XCTAssertTrue(app.buttons["Selected Pane Only"].waitForExistence(timeout: 5))
+        }
         XCTAssertTrue(app.buttons["Match tmux Layout"].exists)
         XCTAssertTrue(app.buttons["Selected Pane Only"].isSelected)
         XCTAssertFalse(app.buttons["Match tmux Layout"].isSelected)
@@ -351,7 +370,8 @@ final class ReattachUITests: XCTestCase {
     @MainActor
     func testPermissionMenuNavigatesBetweenWaitingPanes() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture", "-autoOpenPermissionInbox", "NO",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let menu = app.buttons.matching(identifier: "permissionWaitingMenu").firstMatch
         let menuExists = menu.waitForExistence(timeout: 15)
@@ -382,18 +402,18 @@ final class ReattachUITests: XCTestCase {
     @MainActor
     func testTextSizePopover() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture", "-autoOpenPermissionInbox", "NO",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let waiting = app.buttons.matching(identifier: "permissionWaitingMenu").firstMatch
         XCTAssertTrue(waiting.waitForExistence(timeout: 15))
-        waiting.tap()
-        app.buttons["claude-demo:0.0"].tap()
+        openWaitingPane(app, waiting: waiting, target: "claude-demo:0.0")
         XCTAssertTrue(app.navigationBars["claude"].waitForExistence(timeout: 5))
         let size = app.buttons["textSizeButton"]
         if size.exists && size.isHittable {
             size.tap()
         } else {
-            app.buttons["BottomOverflowBarButtonItem"].firstMatch.tap()
+            app.buttons.matching(NSPredicate(format: "label == %@", "More")).firstMatch.tap()
             let overflowSize = app.buttons["Text Size"]
             XCTAssertTrue(overflowSize.waitForExistence(timeout: 5))
             overflowSize.tap()
@@ -419,25 +439,30 @@ final class ReattachUITests: XCTestCase {
             ("ja", "ja_JP", "許可待ち 2件", "文字サイズ", "コピーと貼り付け")
         ] {
             let app = XCUIApplication()
-            app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture",
+            app.launchArguments = ["-demo_mode", "YES", "-permission-ui-fixture", "-autoOpenPermissionInbox", "NO",
                                    "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
             app.launch()
             let waiting = app.buttons.matching(identifier: "permissionWaitingMenu").firstMatch
             XCTAssertTrue(waiting.waitForExistence(timeout: 15))
             XCTAssertEqual(waiting.label, waitingLabel)
-            waiting.tap()
-            app.buttons["claude-demo:0.0"].tap()
+            openWaitingPane(app, waiting: waiting, target: "claude-demo:0.0")
             XCTAssertTrue(app.navigationBars["claude"].waitForExistence(timeout: 5))
             let size = app.buttons["textSizeButton"]
             if size.exists {
                 XCTAssertEqual(size.label, textSize)
                 XCTAssertEqual(app.buttons["clipboardMenu"].label, copyMenu)
             } else {
-                app.buttons.matching(NSPredicate(format: "label == %@", "More")).firstMatch.tap()
+                // Controls that still fit in the toolbar stay out of the overflow menu.
+                let inputModes = language == "ja" ? ["文章入力", "直接入力"] : ["Compose", "Direct Input"]
+                let paneSelection = language == "ja" ? "表示するペイン" : "Pane Selection"
+                let inToolbar = Set((inputModes + [paneSelection]).filter { app.buttons[$0].exists })
+                app.buttons.matching(NSPredicate(format: "identifier IN %@ OR label == %@",
+                                                 ["TopOverflowBarButtonItem", "BottomOverflowBarButtonItem"], "More"))
+                    .firstMatch.tap()
                 XCTAssertTrue(app.buttons[textSize].exists)
                 XCTAssertTrue(app.buttons[copyMenu].exists)
-                XCTAssertTrue(app.buttons[language == "ja" ? "文章入力" : "Compose"].exists)
-                XCTAssertTrue(app.buttons[language == "ja" ? "表示するペイン" : "Pane Selection"].exists)
+                XCTAssertTrue(inputModes.contains { inToolbar.contains($0) || app.buttons[$0].exists })
+                XCTAssertTrue(inToolbar.contains(paneSelection) || app.buttons[paneSelection].exists)
             }
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "Terminal controls — \(language)"
