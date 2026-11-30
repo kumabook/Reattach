@@ -22,7 +22,7 @@ const MAX_DEVICES = 8;
 // treated as dead even if the runtime still reports it open.
 const MACHINE_SILENCE_LIMIT_MS = 75_000;
 const MACHINE_PATH = /^\/machines\/([A-Za-z0-9_-]{16,64})\/(connect|devices|subscription)$/;
-const MAX_MACHINES_PER_SUBSCRIPTION = 3;
+const MAX_MACHINES_PER_SUBSCRIPTION = 8;
 // How long an active subscription is trusted past its expiry before asking
 // Apple again, which covers renewals and billing grace without a call per connect.
 const RECHECK_INTERVAL_MS = 60 * 60 * 1000;

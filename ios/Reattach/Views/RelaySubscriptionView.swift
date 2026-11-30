@@ -73,8 +73,8 @@ struct RelaySubscriptionView: View {
 
             FeatureRow(
                 icon: "server.rack",
-                title: String(localized: "Up to 3 Servers"),
-                description: String(localized: "One subscription covers up to three machines")
+                title: String(localized: "Up to \(PurchaseManager.relayMachineLimit) Servers"),
+                description: String(localized: "One subscription covers up to \(PurchaseManager.relayMachineLimit) machines")
             )
         }
         .padding()

@@ -22,6 +22,8 @@ class PurchaseManager {
     private var product: Product?
 
     static let relayProductId = "tokyo.kumabook.tmux.reattach.relay.monthly"
+    /// Matches `MAX_MACHINES_PER_SUBSCRIPTION` in the relay.
+    static let relayMachineLimit = 8
     private(set) var relayProduct: Product?
     private(set) var isRelayTrialAvailable = false
     /// The current Reattach Relay entitlement, as the relay needs it to cover a machine.

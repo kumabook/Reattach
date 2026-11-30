@@ -3995,40 +3995,6 @@
         }
       }
     },
-    "Up to 3 Servers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Up to 3 Servers"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サーバー 3 台まで"
-          }
-        }
-      }
-    },
-    "One subscription covers up to three machines": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One subscription covers up to three machines"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 つのサブスクリプションで 3 台まで使えます"
-          }
-        }
-      }
-    },
     "Try Free for 1 Month": {
       "extractionState": "manual",
       "localizations": {
@@ -4467,6 +4433,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "この iPhone がコンピュータと同じ Wi-Fi にいるときに使います。いちばん手軽に試せます。"
+          }
+        }
+      }
+    },
+    "Up to %lld Servers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld Servers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバー %lld 台まで"
+          }
+        }
+      }
+    },
+    "One subscription covers up to %lld machines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One subscription covers up to %lld machines"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 つのサブスクリプションで %lld 台まで使えます"
           }
         }
       }
