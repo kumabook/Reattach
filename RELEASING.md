@@ -133,3 +133,14 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - Release notes from `fastlane/metadata`; screenshots inherited from 2.1.0. Review notes carried over from 2.1.0 with the 2.1.1 changes added, and the setup URL QR attached again. The review server responds through Cloudflare.
 - Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `5193fb0f-07b4-4eb6-9971-e01938e6d8da`.
 - Approved and released manually on 2026-11-30.
+
+## Submission record — 2026-11-30 (iOS 2.2.0)
+
+### iOS 2.2.0 (67)
+
+- Selected Xcode Cloud build 67, source `d74d5ea` (the push to `main` triggered the run).
+- 2.2.0 lets New Window choose its directory (the current pane's, another pane's, home, or a typed path) with favorite directories per server (three without Reattach Pro), and adds a saved commands key to the direct input helper row (⌘⇧B on a hardware keyboard).
+- Published daemon `v2.2.0`, which takes the directory for `POST /windows`. Older daemons ignore it and open the window in the current pane's directory. The review server now runs the 2.2.0 Linux musl artifact (previous binary kept as `/usr/local/bin/reattachd.2.1.1`); Cloudflare still answers 403 without credentials and the daemon 401 without a device token.
+- Release notes from `fastlane/metadata`; screenshots inherited from 2.1.1. Review notes carried over from 2.1.1 with the 2.2.0 changes added, and the setup URL QR attached again.
+- Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `c3a8f199-b50d-4291-b246-e9cd4fbad2b3`.
+
