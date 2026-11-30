@@ -144,3 +144,9 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - Release notes from `fastlane/metadata`; screenshots inherited from 2.1.1. Review notes carried over from 2.1.1 with the 2.2.0 changes added, and the setup URL QR attached again.
 - Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `c3a8f199-b50d-4291-b246-e9cd4fbad2b3`.
 
+## Daemon 2.2.1 — 2026-11-30
+
+- Direct input arrow keys reached the pane as letters (Up as `n`, Down `o`, Left `p`, Right `q`). Released tmux versions (through 3.8, including the 3.6a on the developer Mac and the review server) keep `KEYC_SENT` on keys from `send-keys -K` that no binding consumes, so `input_key` writes `key & 0x7f`. Fixed upstream only on master (2026-11-21).
+- 2.2.1 sends such keys to the pane with plain `send-keys -t`. Prefix keys, keys bound in the client's current key table, and keys while the pane is in a mode still use `-K`. Covered by an ignored integration test that starts an isolated tmux server.
+- Published `v2.2.1` (Release workflow and Homebrew tap). The review server now runs the 2.2.1 Linux musl artifact (previous binary kept as `/usr/local/bin/reattachd.2.2.0`). The iOS 2.2.0 submission needs no change.
+
