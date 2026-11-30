@@ -20,6 +20,7 @@ struct ServerConfig: Codable, Identifiable, Equatable {
     var synchronizeSelection: Bool? = nil
     /// Set for servers reached through Reattach Relay, where `serverURL` is the relay's device URL.
     var machineKey: String? = nil
+    /// Only held until the server list is saved, which moves it to `NoiseKeyStore`.
     var noisePrivateKey: String? = nil
 
     struct Relay {
@@ -29,8 +30,8 @@ struct ServerConfig: Codable, Identifiable, Equatable {
     }
 
     var relay: Relay? {
-        guard let machineKey, let noisePrivateKey, let url = URL(string: serverURL),
-              let key = Data(base64Encoded: machineKey), let privateKey = Data(base64Encoded: noisePrivateKey),
+        guard let machineKey, let url = URL(string: serverURL), let key = Data(base64Encoded: machineKey),
+              let privateKey = noisePrivateKey.flatMap({ Data(base64Encoded: $0) }) ?? NoiseKeyStore.load(for: deviceId),
               let deviceKey = try? NoiseKeyPair(privateKey: privateKey)
         else { return nil }
         return Relay(url: url, machineKey: key, deviceKey: deviceKey)
@@ -96,10 +97,19 @@ class ServerConfigManager {
         }
         self.activeServerId = userDefaults.string(forKey: activeServerKey)
         self.isDemoMode = userDefaults.bool(forKey: demoModeKey)
-        PermissionWidgetBridge.synchronize(self)
+        if servers.contains(where: { $0.noisePrivateKey != nil }) {
+            save()
+        } else {
+            PermissionWidgetBridge.synchronize(self)
+        }
     }
 
     private func save() {
+        for index in servers.indices {
+            guard let key = servers[index].noisePrivateKey.flatMap({ Data(base64Encoded: $0) }),
+                  NoiseKeyStore.save(key, for: servers[index].deviceId) else { continue }
+            servers[index].noisePrivateKey = nil
+        }
         if let data = try? JSONEncoder().encode(servers) {
             userDefaults.set(data, forKey: serversKey)
         }
@@ -132,6 +142,7 @@ class ServerConfigManager {
 
     func removeServer(_ serverId: String) {
         RelayConnections.shared.disconnect(serverId)
+        NoiseKeyStore.delete(for: serverId)
         servers.removeAll { $0.id == serverId }
         if activeServerId == serverId {
             activeServerId = servers.first?.id
@@ -153,6 +164,7 @@ class ServerConfigManager {
     }
 
     func clearAll() {
+        servers.forEach { NoiseKeyStore.delete(for: $0.deviceId) }
         servers = []
         activeServerId = nil
         userDefaults.removeObject(forKey: serversKey)

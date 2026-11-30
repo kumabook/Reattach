@@ -9,6 +9,7 @@ import UIKit
 import SwiftUI
 import XCTest
 @testable import Reattach
+import ReattachNoise
 
 @MainActor
 @Suite(.serialized)
@@ -996,3 +997,34 @@ struct StreamRecoveryTests {
         #expect(response.text == "日本語\nnext")
     }
 }
+
+@Suite(.serialized)
+struct NoiseKeyStoreTests {
+    @Test func relayServerReadsItsDeviceKeyFromTheKeychain() throws {
+        let deviceID = "test-\(UUID().uuidString)"
+        defer { NoiseKeyStore.delete(for: deviceID) }
+        let deviceKey = NoiseKeyPair()
+        let machineKey = NoiseKeyPair().publicKey
+        var server = ServerConfig(serverURL: "wss://relay.example/machines/abc/devices", deviceToken: "token",
+                                  deviceId: deviceID, deviceName: "iPhone", serverName: "Mac",
+                                  registeredAt: Date(), machineKey: machineKey.base64EncodedString())
+        #expect(server.relay == nil)
+
+        #expect(NoiseKeyStore.save(deviceKey.privateKeyData, for: deviceID))
+        #expect(server.relay?.deviceKey.publicKey == deviceKey.publicKey)
+        let replacement = NoiseKeyPair()
+        #expect(NoiseKeyStore.save(replacement.privateKeyData, for: deviceID))
+        #expect(server.relay?.deviceKey.publicKey == replacement.publicKey)
+
+        server.noisePrivateKey = deviceKey.privateKeyData.base64EncodedString()
+        #expect(server.relay?.deviceKey.publicKey == deviceKey.publicKey)
+        server.noisePrivateKey = nil
+        let encoded = try #require(String(data: JSONEncoder().encode(server), encoding: .utf8))
+        #expect(!encoded.contains(replacement.privateKeyData.base64EncodedString()))
+
+        NoiseKeyStore.delete(for: deviceID)
+        #expect(NoiseKeyStore.load(for: deviceID) == nil)
+        #expect(server.relay == nil)
+    }
+}
+
