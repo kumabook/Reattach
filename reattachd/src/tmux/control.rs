@@ -340,13 +340,43 @@ impl ControlClient {
     ) -> Result<(), TmuxError> {
         let key = tmux_key_name(key, modifiers)?;
         let clipboard = self.prepare_clipboard(std::slice::from_ref(&key)).await;
-        command(
-            self.socket.as_deref(),
-            &["send-keys", "-K", "-c", &self.name, "--", &key],
-        )
-        .await?;
+        match self.unbound_pane(&key).await {
+            Some(pane) => {
+                command(
+                    self.socket.as_deref(),
+                    &["send-keys", "-t", &pane, "--", &key],
+                )
+                .await?
+            }
+            None => {
+                command(
+                    self.socket.as_deref(),
+                    &["send-keys", "-K", "-c", &self.name, "--", &key],
+                )
+                .await?
+            }
+        };
         self.finish_clipboard(clipboard).await;
         Ok(())
+    }
+
+    // Released tmux versions (through 3.8) keep KEYC_SENT on keys from
+    // `send-keys -K` that no binding consumes, so the pane receives `key & 0x7f`
+    // (Up arrives as "n"). Send those keys to the pane directly instead.
+    async fn unbound_pane(&mut self, key: &str) -> Option<String> {
+        let state = self
+            .query("#{pane_id}|#{pane_mode}|#{client_key_table}|#{prefix}|#{prefix2}")
+            .await
+            .ok()?;
+        let mut fields = state.trim().splitn(5, '|');
+        let (pane, mode, table) = (fields.next()?, fields.next()?, fields.next()?);
+        if !mode.is_empty() || fields.any(|prefix| prefix == key) {
+            return None;
+        }
+        let bound = command(self.socket.as_deref(), &["list-keys", "-T", table, key])
+            .await
+            .is_ok();
+        (!bound).then(|| pane.to_owned())
     }
     pub fn take_copied_text(&mut self) -> Option<String> {
         self.copied_text.take()
@@ -835,6 +865,56 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
         panic!("control client leaked after disconnect");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires permission to start an isolated tmux server"]
+    async fn special_keys_reach_the_pane_and_prefix_bindings() {
+        let socket = format!("/tmp/reattach-keys-{}.sock", uuid::Uuid::new_v4());
+        struct Cleanup(String);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::process::Command::new("tmux")
+                    .args(["-S", &self.0, "kill-server"])
+                    .output();
+            }
+        }
+        let _cleanup = Cleanup(socket.clone());
+        let sock = Some(socket.as_str());
+        command(
+            sock,
+            &[
+                "-f",
+                "/dev/null",
+                "new-session",
+                "-d",
+                "-s",
+                "probe",
+                "cat -v",
+            ],
+        )
+        .await
+        .unwrap();
+        let mut client = ControlClient::attach_at("probe:0.0", Some(socket.clone()))
+            .await
+            .unwrap();
+        let first = client.state().await.unwrap();
+        for key in ["up", "down", "left", "right"] {
+            client.send_key(key, &[]).await.unwrap();
+        }
+        client.send_key("enter", &[]).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let output = command(sock, &["capture-pane", "-p", "-t", &first.pane_id])
+            .await
+            .unwrap();
+        assert!(output.contains("^[[A^[[B^[[D^[[C"), "{output:?}");
+
+        command(sock, &["split-window", "-d", "-t", "probe", "cat"])
+            .await
+            .unwrap();
+        client.send_key("b", &[KeyModifier::Control]).await.unwrap();
+        client.send_key("down", &[]).await.unwrap();
+        assert_ne!(client.state().await.unwrap().pane_id, first.pane_id);
     }
 
     #[tokio::test]

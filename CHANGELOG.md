@@ -1,6 +1,12 @@
 # Changelog
 
-## 2.2.0 — Daemon release in preparation; iOS and watchOS 2.2.0 in preparation
+## 2.2.1 — Daemon release in preparation
+
+### Daemon
+
+- Arrow keys, Home, End, function keys and other special keys sent in direct input reach the pane again. Released tmux versions (through 3.8) turn a key sent with `send-keys -K` into a stray letter when no binding consumes it (Up arrived as `n`), so such keys now go to the pane directly. Prefix keys, keys bound in the current key table, and keys in copy mode still go through the client.
+
+## 2.2.0 — Daemon released 2026-11-30; iOS and watchOS 2.2.0 awaiting review
 
 ### Daemon
 
