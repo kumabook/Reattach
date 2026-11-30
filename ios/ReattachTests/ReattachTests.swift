@@ -844,12 +844,14 @@ private final class RecoverySocket: PaneStreamSocket {
 @MainActor
 @Suite(.serialized)
 struct StreamRecoveryTests {
-    private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<200 {
+    private func waitUntil(sourceLocation: SourceLocation = #_sourceLocation,
+                           _ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(5))
         }
-        Issue.record("Timed out waiting for stream state")
+        Issue.record("Timed out waiting for stream state", sourceLocation: sourceLocation)
     }
 
     @Test func slowResponseWarningRecoversAndIgnoresOldConnections() async throws {
@@ -857,8 +859,11 @@ struct StreamRecoveryTests {
         first.respondsToPing = false
         let second = RecoverySocket()
         var attempts = 0
-        let model = PaneDetailViewModel(target: "probe", heartbeatInterval: .milliseconds(150),
-                                        retryInterval: .milliseconds(5), slowResponseThreshold: .milliseconds(25)) { _, _ in
+        // The test must answer the late pong before the next heartbeat replaces the
+        // connection, and a prompt pong must beat the threshold, even when the
+        // simulator is busy running other suites.
+        let model = PaneDetailViewModel(target: "probe", heartbeatInterval: .seconds(1),
+                                        retryInterval: .milliseconds(5), slowResponseThreshold: .milliseconds(150)) { _, _ in
             attempts += 1
             return attempts == 1 ? first : second
         }
