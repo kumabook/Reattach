@@ -2,6 +2,7 @@
   "name": "reattach-relay",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "anywhere.tmux.kumabook.tokyo", "custom_domain": true }],
   "durable_objects": {
     "bindings": [
       { "name": "MACHINES", "class_name": "Machine" },

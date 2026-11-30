@@ -35,7 +35,7 @@ const PONG: &str = "pong";
 const IDENTITY_FILE: &str = "relay_identity.json";
 const URL_FILE: &str = "relay_url";
 // TODO: switch to the production domain before release.
-pub const ANYWHERE_URL: &str = "wss://reattach-relay.reattach-relay.workers.dev";
+pub const ANYWHERE_URL: &str = "wss://anywhere.tmux.kumabook.tokyo";
 
 /// The relay `reattachd init --anywhere` or `--relay` chose; `REATTACHD_RELAY_URL` overrides it.
 pub fn configured_url(data_dir: &Path) -> Option<String> {
