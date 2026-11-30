@@ -4,7 +4,11 @@ public enum NoiseChannelError: Error, Equatable {
     case closed
     case malformedMessage
     case streamClosed(String?)
+    /// The relay has no live connection from the machine.
+    case machineOffline
 }
+
+private let machineOfflineReason = Data("machine offline".utf8)
 
 public struct NoiseResponse {
     public let status: Int
@@ -59,6 +63,7 @@ public actor NoiseChannel {
             return channel
         } catch {
             task.cancel(with: .protocolError, reason: nil)
+            if (task.response as? HTTPURLResponse)?.statusCode == 503 { throw NoiseChannelError.machineOffline }
             throw error
         }
     }
@@ -78,7 +83,7 @@ public actor NoiseChannel {
                     try self.receive(message)
                 }
             } catch {
-                self.fail(error)
+                self.fail(task.closeReason == machineOfflineReason ? NoiseChannelError.machineOffline : error)
             }
         }
     }

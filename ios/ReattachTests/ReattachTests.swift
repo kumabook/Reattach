@@ -1026,5 +1026,11 @@ struct NoiseKeyStoreTests {
         #expect(NoiseKeyStore.load(for: deviceID) == nil)
         #expect(server.relay == nil)
     }
+
+    @Test func offlineMachineHasAReadableError() {
+        let message = NoiseChannelError.machineOffline.localizedDescription
+        #expect(message.contains("Reattach Relay"))
+        #expect(NoiseChannelError.closed.errorDescription == nil)
+    }
 }
 

@@ -3858,6 +3858,23 @@
           }
         }
       }
+    },
+    "The server isn't connected to Reattach Relay. Make sure reattachd is running on it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server isn't connected to Reattach Relay. Make sure reattachd is running on it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーが Reattach Relay につながっていません。サーバーで reattachd が動いているか確認してください。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

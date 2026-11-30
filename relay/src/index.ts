@@ -16,6 +16,9 @@ const DATA = 1;
 const CLOSE = 2;
 const HEADER_LENGTH = 5;
 const MAX_DEVICES = 8;
+// reattachd sends a text ping every 30 seconds. Past this, its socket is
+// treated as dead even if the runtime still reports it open.
+const MACHINE_SILENCE_LIMIT_MS = 75_000;
 const MACHINE_PATH = /^\/machines\/([A-Za-z0-9_-]{16,64})\/(connect|devices)$/;
 
 export default {
@@ -29,7 +32,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-type Attachment = { role: "machine" } | { role: "device"; connection: number };
+type Attachment = { role: "machine"; connectedAt: number } | { role: "device"; connection: number };
 
 export class Machine extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -58,7 +61,7 @@ export class Machine extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets("device")) socket.close(1012, "machine reconnected");
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, ["machine"]);
-    server.serializeAttachment({ role: "machine" } satisfies Attachment);
+    server.serializeAttachment({ role: "machine", connectedAt: Date.now() } satisfies Attachment);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -77,7 +80,15 @@ export class Machine extends DurableObject<Env> {
   }
 
   private machine(): WebSocket | undefined {
-    return this.ctx.getWebSockets("machine").find((socket) => socket.readyState === WebSocket.OPEN);
+    const socket = this.ctx.getWebSockets("machine").find((socket) => socket.readyState === WebSocket.OPEN);
+    if (!socket) return undefined;
+    const attachment = socket.deserializeAttachment() as Attachment;
+    const connectedAt = attachment.role === "machine" ? attachment.connectedAt : 0;
+    const lastHeard = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? connectedAt;
+    if (Date.now() - lastHeard <= MACHINE_SILENCE_LIMIT_MS) return socket;
+    socket.close(4001, "machine silent");
+    for (const device of this.ctx.getWebSockets("device")) device.close(1012, "machine offline");
+    return undefined;
   }
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {

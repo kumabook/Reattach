@@ -24,7 +24,11 @@ const CLOSE: u8 = 2;
 const HEADER_LEN: usize = 5;
 const QUEUE_LEN: usize = 64;
 const MAX_CONNECTIONS: usize = 32;
+// Text pings let the relay answer without waking its Durable Object and record
+// when the machine was last heard from; a missing pong means a dead connection.
 const PING_INTERVAL: Duration = Duration::from_secs(30);
+const PING: &str = "ping";
+const PONG: &str = "pong";
 const IDENTITY_FILE: &str = "relay_identity.json";
 const URL_FILE: &str = "relay_url";
 
@@ -113,7 +117,7 @@ pub fn spawn(relay_url: String, identity: Identity, endpoint: Endpoint) {
                 Ok(socket) => {
                     tracing::info!("Connected to the relay");
                     backoff = Duration::from_secs(1);
-                    run(socket, &endpoint).await;
+                    run(socket, &endpoint, PING_INTERVAL).await;
                     tracing::warn!("Disconnected from the relay");
                 }
                 Err(error) => tracing::warn!("Relay connection failed: {}", error),
@@ -159,7 +163,7 @@ fn parse(bytes: &[u8]) -> Option<(u8, u32, &[u8])> {
     Some((bytes[0], connection, &bytes[HEADER_LEN..]))
 }
 
-async fn run<S>(socket: S, endpoint: &Endpoint)
+async fn run<S>(socket: S, endpoint: &Endpoint, ping_interval: Duration)
 where
     S: futures_util::Stream<Item = Result<Frame, tokio_tungstenite::tungstenite::Error>>
         + futures_util::Sink<Frame>
@@ -169,8 +173,9 @@ where
     let (outgoing, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE_LEN);
     let (ended, mut finished) = mpsc::unbounded_channel::<u32>();
     let mut connections: HashMap<u32, mpsc::Sender<Vec<u8>>> = HashMap::new();
-    let mut ping = tokio::time::interval(PING_INTERVAL);
+    let mut ping = tokio::time::interval(ping_interval);
     ping.tick().await;
+    let mut awaiting_pong = false;
 
     loop {
         let reply = tokio::select! {
@@ -202,6 +207,10 @@ where
                         _ => None,
                     }
                 }
+                Some(Ok(Frame::Text(text))) if text.as_str() == PONG => {
+                    awaiting_pong = false;
+                    None
+                }
                 Some(Ok(Frame::Close(_))) | Some(Err(_)) | None => break,
                 Some(Ok(_)) => None,
             },
@@ -210,9 +219,14 @@ where
                 connections.remove(&connection).map(|_| frame(CLOSE, connection, &[]))
             }
             _ = ping.tick() => {
-                if sink.send(Frame::Ping(Vec::new().into())).await.is_err() {
+                if awaiting_pong {
+                    tracing::warn!("The relay stopped answering pings");
                     break;
                 }
+                if sink.send(Frame::Text(PING.into())).await.is_err() {
+                    break;
+                }
+                awaiting_pong = true;
                 None
             }
         };
@@ -253,6 +267,85 @@ mod tests {
         assert_eq!(bytes[..HEADER_LEN], [DATA, 0xde, 0xad, 0xbe, 0xef]);
         assert_eq!(parse(&bytes), Some((DATA, 0xdead_beef, &b"cipher"[..])));
         assert_eq!(parse(&[OPEN, 0, 0]), None);
+    }
+
+    struct FakeRelay {
+        incoming: mpsc::UnboundedReceiver<Frame>,
+        sent: mpsc::UnboundedSender<Frame>,
+    }
+
+    impl futures_util::Stream for FakeRelay {
+        type Item = Result<Frame, tokio_tungstenite::tungstenite::Error>;
+        fn poll_next(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Option<Self::Item>> {
+            self.incoming.poll_recv(cx).map(|frame| frame.map(Ok))
+        }
+    }
+
+    impl futures_util::Sink<Frame> for FakeRelay {
+        type Error = ();
+        fn poll_ready(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<(), ()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+        fn start_send(self: std::pin::Pin<&mut Self>, frame: Frame) -> Result<(), ()> {
+            self.sent.send(frame).map_err(|_| ())
+        }
+        fn poll_flush(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<(), ()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+        fn poll_close(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<(), ()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    async fn endpoint() -> Endpoint {
+        let dir = std::env::temp_dir().join(format!("reattachd-relay-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = crate::noise::load_or_create_key(&dir).unwrap();
+        let auth = std::sync::Arc::new(crate::auth::AuthService::new(dir).await.unwrap());
+        Endpoint::new(key, axum::Router::new(), auth)
+    }
+
+    #[tokio::test]
+    async fn unanswered_pings_end_the_connection_and_answered_ones_keep_it() {
+        let interval = Duration::from_millis(50);
+        let (_incoming, rx) = mpsc::unbounded_channel();
+        let (tx, mut sent) = mpsc::unbounded_channel();
+        let endpoint = endpoint().await;
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            run(FakeRelay { incoming: rx, sent: tx }, &endpoint, interval),
+        )
+        .await
+        .expect("a silent relay must be dropped");
+        assert!(matches!(sent.try_recv(), Ok(Frame::Text(text)) if text.as_str() == PING));
+
+        let (incoming, rx) = mpsc::unbounded_channel();
+        let (tx, mut sent) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Some(frame) = sent.recv().await {
+                if matches!(&frame, Frame::Text(text) if text.as_str() == PING) {
+                    let _ = incoming.send(Frame::Text(PONG.into()));
+                }
+            }
+        });
+        let alive = tokio::time::timeout(
+            interval * 6,
+            run(FakeRelay { incoming: rx, sent: tx }, &endpoint, interval),
+        )
+        .await;
+        assert!(alive.is_err(), "an answering relay must stay connected");
     }
 
     #[test]
