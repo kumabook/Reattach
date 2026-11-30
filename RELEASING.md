@@ -143,6 +143,7 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - Published daemon `v2.2.0`, which takes the directory for `POST /windows`. Older daemons ignore it and open the window in the current pane's directory. The review server now runs the 2.2.0 Linux musl artifact (previous binary kept as `/usr/local/bin/reattachd.2.1.1`); Cloudflare still answers 403 without credentials and the daemon 401 without a device token.
 - Release notes from `fastlane/metadata`; screenshots inherited from 2.1.1. Review notes carried over from 2.1.1 with the 2.2.0 changes added, and the setup URL QR attached again.
 - Release mode `MANUAL`. Submitted: state `WAITING_FOR_REVIEW`; submission `c3a8f199-b50d-4291-b246-e9cd4fbad2b3`.
+- Approved and released manually on 2026-11-30.
 
 ## Daemon 2.2.1 — 2026-11-30
 
