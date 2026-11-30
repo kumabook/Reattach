@@ -77,9 +77,9 @@ final class ReattachUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 15))
         XCTAssertTrue(create.isEnabled)
         create.tap()
-        let destination = app.buttons["myproject"].firstMatch
-        XCTAssertTrue(destination.waitForExistence(timeout: 5))
-        destination.tap()
+        let createWindow = app.buttons["newWindowCreate"].firstMatch
+        XCTAssertTrue(createWindow.waitForExistence(timeout: 5))
+        createWindow.tap()
         XCTAssertTrue(app.navigationBars["created-window"].waitForExistence(timeout: 10))
     }
 

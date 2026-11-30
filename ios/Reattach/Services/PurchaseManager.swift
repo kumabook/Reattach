@@ -38,6 +38,7 @@ class PurchaseManager {
 
     static let freeServerLimit = 1
     static let freeBookmarkLimit = 5
+    static let freeDirectoryLimit = 3
     static let historyLimit = 100
 
     var serverLimit: Int {
@@ -46,6 +47,10 @@ class PurchaseManager {
 
     var bookmarkLimit: Int {
         isPro ? .max : Self.freeBookmarkLimit
+    }
+
+    var directoryLimit: Int {
+        isPro ? .max : Self.freeDirectoryLimit
     }
 
     private init() {

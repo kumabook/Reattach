@@ -115,8 +115,7 @@ struct SessionListView: View {
     @State private var permissionStatus = PermissionStatus.shared
     @State private var viewModel = SessionListViewModel()
     @State private var showingCreateSheet = false
-    @State private var isCreatingWindow = false
-    @State private var showingWindowDestinations = false
+    @State private var showingNewWindow = false
     @State private var selectedPane: PaneNavigationItem?
     @State private var detailIdentity = UUID()
     @State private var pendingNavigationID: UUID?
@@ -179,6 +178,11 @@ struct SessionListView: View {
         .sheet(isPresented: $showingCreateSheet) {
             CreateSessionView { name, cwd in
                 selectedPane = try await viewModel.createSession(name: name, cwd: cwd)
+            }
+        }
+        .sheet(isPresented: $showingNewWindow) {
+            NewWindowView(sessions: viewModel.sessions, serverID: configManager.activeServer?.id ?? "demo", currentTarget: selectedPane?.pane.target) { target, cwd in
+                selectedPane = try await viewModel.createWindow(target: target, cwd: cwd)
             }
         }
         .fullScreenCover(isPresented: $showPermissionInbox) {
@@ -423,26 +427,10 @@ struct SessionListView: View {
                         Button(String(localized: "New Session"), systemImage: "plus.circle") { showingCreateSheet = true }
                             .disabled(ReattachAPI.shared.isDemoMode)
                     } else {
-                        Button {
-                            if let selected = selectedPane {
-                                createWindow(target: selected.pane.target)
-                            } else {
-                                showingWindowDestinations = true
-                            }
-                        } label: {
-                            Label(String(localized: "New Window"), systemImage: "plus.circle")
-                        }
-                        .confirmationDialog(String(localized: "New Window"), isPresented: $showingWindowDestinations, titleVisibility: .visible) {
-                            ForEach(viewModel.sessions) { session in
-                                if let pane = session.windows.first(where: { $0.active })?.panes.first
-                                    ?? session.windows.first?.panes.first {
-                                    Button(session.name) { createWindow(target: pane.target) }
-                                }
-                            }
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("newWindow")
-                        .disabled(isCreatingWindow || (ReattachAPI.shared.isDemoMode && !ReattachAPI.usesWindowCreationUITestFixture))
+                        Button(String(localized: "New Window"), systemImage: "plus.circle") { showingNewWindow = true }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("newWindow")
+                            .disabled(ReattachAPI.shared.isDemoMode && !ReattachAPI.usesWindowCreationUITestFixture)
                     }
                 }
             }
@@ -470,20 +458,6 @@ struct SessionListView: View {
                 }
             } message: { pane in
                 Text(String(localized: "Are you sure you want to delete this pane?\n\(pane.shortPath)"))
-            }
-        }
-    }
-
-    private func createWindow(target: String) {
-        guard !isCreatingWindow else { return }
-        isCreatingWindow = true
-        Task {
-            defer { isCreatingWindow = false }
-            do {
-                selectedPane = try await viewModel.createWindow(target: target)
-            } catch {
-                viewModel.errorMessage = error.localizedDescription
-                viewModel.showError = true
             }
         }
     }
@@ -561,7 +535,7 @@ struct SessionListView: View {
 
     private func presentPermissionInboxIfNeeded() {
         guard scenePhase == .active else { return }
-        let blocked = showingCreateSheet || isCreatingWindow || showingWindowDestinations
+        let blocked = showingCreateSheet || showingNewWindow
             || showServerList || showServerSettings || showAppSettings || paneToDelete != nil
             || viewModel.showError || pendingNavigationID != nil || keyboardVisible || hasPresentedModal
         let hasEntries = !permissionStatus.entries.isEmpty
@@ -977,8 +951,8 @@ class SessionListViewModel {
         return try await createdPane(target: target)
     }
 
-    func createWindow(target: String) async throws -> PaneNavigationItem {
-        let createdTarget = try await api.createWindow(target: target)
+    func createWindow(target: String, cwd: String) async throws -> PaneNavigationItem {
+        let createdTarget = try await api.createWindow(target: target, cwd: cwd)
         return try await createdPane(target: createdTarget)
     }
 

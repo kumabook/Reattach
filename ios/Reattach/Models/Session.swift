@@ -52,6 +52,7 @@ struct CreateSessionRequest: Codable {
 
 struct CreateWindowRequest: Codable {
     let target: String
+    var cwd = ""
     var independent: Bool = false
 }
 

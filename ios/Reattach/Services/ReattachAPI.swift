@@ -131,7 +131,7 @@ class ReattachAPI {
         return try JSONDecoder().decode(CreatedTarget.self, from: data).target
     }
 
-    func createWindow(target: String) async throws -> String {
+    func createWindow(target: String, cwd: String) async throws -> String {
         if isDemoMode, Self.usesWindowCreationUITestFixture {
             var sessions = windowCreationFixtureSessions ?? Self.demoSessions
             guard let index = sessions.firstIndex(where: { $0.windows.contains { $0.panes.contains { $0.target == target } } }) else {
@@ -140,13 +140,13 @@ class ReattachAPI {
             let session = sessions[index]
             let windowIndex = (session.windows.map(\.index).max() ?? 0) + 1
             let createdTarget = "\(session.name):\(windowIndex).0"
-            let pane = Pane(index: 0, active: true, target: createdTarget, currentPath: "/tmp")
+            let pane = Pane(index: 0, active: true, target: createdTarget, currentPath: cwd)
             let window = Window(index: windowIndex, name: "created-window", active: true, panes: [pane])
             sessions[index] = Session(name: session.name, attached: session.attached, windows: session.windows + [window])
             windowCreationFixtureSessions = sessions
             return createdTarget
         }
-        let data = try await request(path: "/windows", method: "POST", body: CreateWindowRequest(target: target, independent: !ServerConfigManager.shared.synchronizesSelection))
+        let data = try await request(path: "/windows", method: "POST", body: CreateWindowRequest(target: target, cwd: cwd, independent: !ServerConfigManager.shared.synchronizesSelection))
         return try JSONDecoder().decode(CreatedTarget.self, from: data).target
     }
 

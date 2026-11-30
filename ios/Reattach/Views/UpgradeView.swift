@@ -72,7 +72,7 @@ struct UpgradeView: View {
             FeatureRow(
                 icon: "bookmark.fill",
                 title: String(localized: "Unlimited Bookmarks"),
-                description: String(localized: "Save as many commands as you need")
+                description: String(localized: "Save as many commands and favorite directories as you need")
             )
         }
         .padding()
