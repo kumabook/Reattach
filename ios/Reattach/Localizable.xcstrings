@@ -120,6 +120,16 @@
         }
       }
     },
+    "Write a Review": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レビューを書く"
+          }
+        }
+      }
+    },
     "You're viewing demo data. Exit to connect to a real server.": {
       "extractionState": "manual",
       "localizations": {

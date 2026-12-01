@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// One request per screen; paging never submits a reply or selects a tmux pane.
@@ -302,6 +303,7 @@ private struct PermissionRequestCard: View {
     @State private var reply = ""
     @State private var busy = false
     @State private var sent = false
+    @Environment(\.requestReview) private var requestReview
     @State private var message: String?
     @State private var requestServer: ServerConfig?
 
@@ -562,6 +564,7 @@ private struct PermissionRequestCard: View {
                 sent = true
                 reply = ""
                 message = String(localized: "Sent. Waiting for the agent…")
+                if ReviewPrompt.recordAnswer() { requestReview() }
             } catch {
                 // A failed response can still have reached the terminal. Require a refresh.
                 output = nil

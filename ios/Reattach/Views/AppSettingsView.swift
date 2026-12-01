@@ -91,6 +91,12 @@ struct AppSettingsView: View {
                 } footer: {
                     Text("Applies to all servers on this device. While using Reattach, new requests open the inbox automatically. Requests you dismiss stay dismissed.")
                 }
+
+                Section {
+                    Link(destination: ReviewPrompt.writeReviewURL) {
+                        Label(String(localized: "Write a Review"), systemImage: "star")
+                    }
+                }
             }
             .task(id: "\(notificationMode)|\(permissionContent)") {
                 syncing = true

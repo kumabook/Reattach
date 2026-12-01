@@ -397,6 +397,14 @@ struct ReattachTests {
         #expect(state.entries.isEmpty)
     }
 
+    @Test func reviewPromptFiresOnlyOnTheTenthAnswer() throws {
+        let suite = "ReattachTests.review.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prompts = (1...25).map { _ in ReviewPrompt.recordAnswer(defaults: defaults) }
+        #expect(prompts.indices.filter { prompts[$0] } == [ReviewPrompt.threshold - 1])
+    }
+
     @Test func lastPanePersistsSeparatelyForEachServer() throws {
         let suite = "ReattachTests.lastPane.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
