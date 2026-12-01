@@ -240,6 +240,8 @@ private struct SetupCommandView: View {
     @State private var platform = SetupPlatform.macOS
     @State private var copied = false
     @State private var showQRScanner = false
+    @State private var showSubscription = false
+    @State private var purchaseManager = PurchaseManager.shared
 
     var body: some View {
         SetupPage {
@@ -272,15 +274,40 @@ private struct SetupCommandView: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
+
+            if connection == .anywhere {
+                subscriptionRow
+            }
         }
         .setupNavigationTitle()
         .sheet(isPresented: $showQRScanner) {
             QRScannerView()
         }
+        .sheet(isPresented: $showSubscription) {
+            RelaySubscriptionView()
+        }
     }
 
     private var commands: String {
         "\(platform.installCommand)\n\(connection.initCommand)"
+    }
+
+    @ViewBuilder private var subscriptionRow: some View {
+        if purchaseManager.isRelaySubscribed {
+            Label(String(localized: "Reattach Anywhere: Subscribed"), systemImage: "checkmark.seal.fill")
+                .font(.subheadline)
+                .foregroundStyle(.green)
+                .frame(maxWidth: .infinity)
+        } else {
+            Button {
+                showSubscription = true
+            } label: {
+                Text(String(localized: "Subscribe or Restore Reattach Anywhere"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            }
+            .buttonStyle(.bordered)
+        }
     }
 
     private func stepTitle(_ number: Int, _ title: String) -> some View {

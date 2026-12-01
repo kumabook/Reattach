@@ -35,6 +35,26 @@
         }
       }
     },
+    "Reach your computer on the go, with no VPN or domain. Run reattachd init --anywhere on the computer and scan its QR code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN もドメインもなしに、外出先からコンピュータにつながります。コンピュータで reattachd init --anywhere を実行して、表示された QR コードを読み取ってください。"
+          }
+        }
+      }
+    },
+    "Reattach Anywhere: Subscribed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere：利用中"
+          }
+        }
+      }
+    },
     "Servers": {
       "extractionState": "manual",
       "localizations": {
@@ -99,6 +119,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "終了"
+          }
+        }
+      }
+    },
+    "Subscribe or Restore Reattach Anywhere": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere を購入または復元"
           }
         }
       }
