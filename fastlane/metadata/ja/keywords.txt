@@ -1,1 +1,1 @@
-ターミナル,claude code,codex,AI,エージェント,apple watch,ssh,cli,シェル
+リモート,ターミナル,claude code,codex,AI,エージェント,apple watch,ssh,cli,シェル,ウィジェット

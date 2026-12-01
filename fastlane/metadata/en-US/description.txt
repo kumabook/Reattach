@@ -1,6 +1,12 @@
-Your tmux, wherever you are.
+Your tmux, on your iPhone.
 
-Reattach brings the tmux you already use to iPhone, iPad, and Apple Watch. No new terminal and no chat view: the same sessions and the same keys as at your desk, and a fast way to answer Claude Code and Codex permission requests from anywhere.
+Reattach brings the tmux you already use to iPhone, iPad, and Apple Watch. No new terminal and no chat view: the same sessions and the same keys as at your desk, and a fast way to answer Claude Code and Codex permission requests on the spot.
+
+NEW: REATTACH ANYWHERE
+• Run reattachd init --anywhere, scan the QR code, and reach your tmux on the go
+• No VPN, no domain, no ports to open
+• Encrypted between your iPhone and reattachd, so Reattach's relay servers can't read your traffic
+• One subscription covers up to eight machines running reattachd
 
 JUST TMUX
 • Browse sessions, windows, and panes, laid out as in tmux. Tap a pane to select it
@@ -24,7 +30,13 @@ APPLE WATCH
 SET UP IN TWO STEPS
 1. On the Mac or Linux computer that runs tmux, install reattachd and run reattachd init
 2. Scan the QR code it shows
-It's plain HTTPS. Use Tailscale if you already have it, or a Cloudflare Tunnel to reach your machine without opening a port. No VPN app on your iPhone, and no Reattach relay server in between. reattachd is free and open source.
+
+Connect the way that fits:
+• Reattach Anywhere: on the go, no VPN (subscription)
+• Same Wi-Fi: free at home or in the office, and encrypted
+• Tailscale: if you already use it
+• Your own domain: serve reattachd over HTTPS with Cloudflare Tunnel or another proxy
+reattachd is free and open source.
 
 THE SAME ON YOUR MAC
 Reattach for Mac (free) answers the same requests from your menu bar.
@@ -34,10 +46,17 @@ REATTACH PRO (ONE-TIME PURCHASE)
 • Reply from Apple Watch
 • Unlimited saved commands (five on the free version)
 
+REATTACH ANYWHERE (AUTO-RENEWING SUBSCRIPTION)
+• Monthly, with the first month free
+• Renews automatically unless canceled at least 24 hours before the end of the period. Cancel anytime in your App Store account settings
+• Separate from Reattach Pro
+
 REQUIREMENTS
 • A Mac or Linux computer with tmux
-• reattachd 2.1.0 or later for the Apple Watch app and reattachd init
+• reattachd 3.0.0 or later for Reattach Anywhere and same Wi-Fi connections
 
 Available in English and Japanese.
 
 Setup guide: https://reattach.tmux.kumabook.tokyo/setup.html
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://reattach.tmux.kumabook.tokyo/privacy.html

@@ -1,1 +1,1 @@
-iPhone・iPad・Apple Watch から、いつもの tmux に。Claude Code や Codex の許可待ちに、どの端末からでもその場で応答できます。新しい Apple Watch アプリと、コマンド 1 つで済むセットアップに対応しました。
+新しく Reattach Anywhere に対応。QR コードを読むだけで、VPN もドメインもなしに外出先からいつもの tmux へ。通信は暗号化され、中継サーバーにも中身は見えません。同じ Wi-Fi なら無料でつながります。

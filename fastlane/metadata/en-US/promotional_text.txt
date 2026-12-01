@@ -1,1 +1,1 @@
-Your tmux on iPhone, iPad, and Apple Watch. Answer Claude Code and Codex permission requests from any device. New: an Apple Watch app and one-command setup.
+New: Reattach Anywhere. Scan a QR code to reach your tmux on the go, no VPN or domain needed. Encrypted end to end, so the relay never sees it. Same Wi-Fi is free.

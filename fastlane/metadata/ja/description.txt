@@ -1,6 +1,12 @@
-いつもの tmux に、どこからでも戻れる。
+いつもの tmux を、iPhone で。
 
-Reattach は、いま使っている tmux を iPhone・iPad・Apple Watch で扱えるアプリです。新しいターミナルもチャット画面もありません。机の前と同じセッション、同じキー操作で、Claude Code や Codex の許可待ちにどこからでも応答できます。
+Reattach は、いま使っている tmux を iPhone・iPad・Apple Watch で扱えるアプリです。新しいターミナルもチャット画面もありません。机の前と同じセッション、同じキー操作のまま、Claude Code や Codex の許可待ちにその場で答えられます。
+
+【NEW：Reattach Anywhere】
+• reattachd init --anywhere を実行して QR コードを読むだけで、外出先から自分の tmux へ
+• VPN もドメインも、ポートを開ける設定もいりません
+• 通信は iPhone と reattachd の間で暗号化。中継する Reattach のサーバーにも中身は見えません
+• 1 つの契約で、reattachd を動かすマシン 8 台まで
 
 【tmux をそのまま】
 • セッション、ウィンドウ、ペインを一覧表示。tmux と同じペイン配置で表示し、タップで選択
@@ -24,7 +30,13 @@ Reattach は、いま使っている tmux を iPhone・iPad・Apple Watch で扱
 【2 ステップで始める】
 1. tmux を動かしている Mac か Linux で reattachd を入れ、reattachd init を実行
 2. 表示された QR コードをアプリで読み取る
-通信は HTTPS だけです。Tailscale があればそのまま使え、なくても Cloudflare Tunnel でポートを開けずに外から届きます。iPhone に VPN アプリは要らず、Reattach の中継サーバーも挟みません。reattachd は無料・オープンソースです。
+
+つなぎ方は使い方に合わせて選べます。
+• Reattach Anywhere：外出先から。VPN 不要（サブスクリプション）
+• 同じ Wi-Fi：家やオフィスの中だけで使うなら無料。通信は暗号化
+• Tailscale：使っているならそのまま
+• 自分のドメイン：Cloudflare Tunnel などで reattachd を HTTPS で公開
+reattachd は無料・オープンソースです。
 
 【Mac でも同じように】
 Reattach for Mac（無料）を使うと、Mac のメニューバーからも同じ許可待ちに応答できます。
@@ -34,10 +46,17 @@ Reattach for Mac（無料）を使うと、Mac のメニューバーからも同
 • Apple Watch から応答
 • 保存コマンド数の制限なし（無料版は 5 件）
 
+【Reattach Anywhere（自動更新サブスクリプション）】
+• 月額 ¥300。最初の 1 か月は無料です
+• 期間が終わる 24 時間前までに解約しない限り、自動で更新されます。解約は App Store のアカウント設定からいつでもできます
+• Reattach Pro とは別のサブスクリプションです
+
 【必要な環境】
 • tmux を実行する Mac または Linux
-• reattachd 2.1.0 以降（Apple Watch アプリと reattachd init に必要）
+• reattachd 3.0.0 以降（Reattach Anywhere と同じ Wi-Fi での接続に必要）
 
 日本語と英語に対応しています。
 
 セットアップ方法：https://reattach.tmux.kumabook.tokyo/ja/setup.html
+利用規約：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+プライバシーポリシー：https://reattach.tmux.kumabook.tokyo/ja/privacy.html
