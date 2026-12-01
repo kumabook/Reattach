@@ -1,14 +1,16 @@
 # Uploads fastlane/app_store_assets/header-<locale>.png to the App Asset Library and places each
 # on the product page header and search results of the editable version. fastlane has no support yet
-# (fastlane/fastlane#30442). Targets that already have a placement are left alone.
+# (fastlane/fastlane#30442). Targets that already have a placement are left alone unless --replace is
+# given, which removes those placements first (a new version inherits the previous version's).
 #
-#   bundle exec ruby fastlane/upload_creative_assets.rb fastlane/api_key.json fastlane/app_store_assets
+#   bundle exec ruby fastlane/upload_creative_assets.rb fastlane/api_key.json fastlane/app_store_assets 3.0.0 [--replace]
 require "jwt"; require "json"; require "net/http"; require "openssl"
 
 KEY = JSON.parse(File.read(ARGV[0]))
 ASSETS = ARGV[1]
 APP_ID = "6757171671"
-VERSION = "2.1.0"
+VERSION = ARGV[2] or abort "usage: upload_creative_assets.rb <api_key.json> <assets dir> <version> [--replace]"
+REPLACE = ARGV.include?("--replace")
 UNIVERSAL_SPEC = "c8f4e2b1-7a3d-5c9e-8b6f-2d1a0e9c8b7a"
 PLACEMENTS = %w[PRODUCT_PAGE_HEADER_ASSET APP_STORE_SEARCH_RESULTS_ASSET]
 
@@ -52,7 +54,12 @@ localizations = api(:get, "/v1/appStoreVersions/#{version["id"]}/appStoreVersion
   loc = localizations.find { |l| l["attributes"]["locale"] == locale } or raise "no #{locale} localization"
   existing = api(:get, "/v1/appStoreVersionLocalizations/#{loc["id"]}/placements")["data"]
     .select { |p| PLACEMENTS.include?(p["attributes"]["placementType"]) }
-  unless existing.empty?
+  if REPLACE
+    existing.each do |p|
+      api(:delete, "/v1/appAssetLibraryPlacements/#{p["id"]}")
+      puts "#{locale}: removed #{p["attributes"]["placementType"]}"
+    end
+  elsif !existing.empty?
     puts "#{locale}: already placed #{existing.map { |p| p["attributes"]["placementType"] }}, skipping"
     next
   end
