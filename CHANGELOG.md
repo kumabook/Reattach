@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0 — Daemon released 2026-12-01
+
+### Daemon
+
+- `reattachd init --anywhere` connects through Reattach Anywhere, a relay at `anywhere.tmux.kumabook.tokyo`: no VPN, domain or inbound port. Pairing needs the Reattach Anywhere subscription in Reattach 3.0.0 or later; one subscription covers up to eight machines.
+- `reattachd init --lan` pairs devices on the same Wi-Fi directly, with no relay and no subscription.
+- Both modes encrypt traffic end to end between the device and reattachd with Noise (`Noise_IK_25519_ChaChaPoly_SHA256`). The relay only forwards ciphertext. Requests and WebSocket streams share one Noise channel, and the Apple Watch and widgets use a one-shot Noise exchange over plain HTTP.
+- Pairing QR codes for these modes carry the computer's name, so the app names the server after it.
+- reattachd pings the relay and reconnects when it stops answering, and the relay reports a machine silent for 75 seconds as offline.
+- `reattachd init --relay <wss://…>` uses a relay you host yourself (`relay/` in this repository).
+- Existing connections (Tailscale, your own domain, plain HTTP on a local network) work as before with Reattach 2.x.
+
 ## 2.2.1 — Daemon released 2026-11-30
 
 ### Daemon
