@@ -87,8 +87,8 @@ struct RelaySubscriptionView: View {
                 guard !purchaseManager.isLoading else { return }
                 Task {
                     if await purchaseManager.purchaseRelay() {
-                        dismiss()
                         onSubscribed()
+                        dismiss()
                     }
                 }
             } label: {
@@ -121,8 +121,8 @@ struct RelaySubscriptionView: View {
                 Task {
                     await purchaseManager.restore()
                     if purchaseManager.isRelaySubscribed {
-                        dismiss()
                         onSubscribed()
+                        dismiss()
                     }
                 }
             } label: {

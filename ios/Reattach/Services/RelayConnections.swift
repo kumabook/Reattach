@@ -115,11 +115,17 @@ final class RelayConnections {
     }
 
     /// Puts the machine behind `url` under this Apple ID's Reattach Anywhere subscription.
-    func attachSubscription(to url: URL) async throws {
+    /// Right after a purchase the App Store Server API can still report the subscription as
+    /// expired, so `justSubscribed` gives it a few seconds before giving up.
+    func attachSubscription(to url: URL, justSubscribed: Bool = false) async throws {
         guard let entitlement = PurchaseManager.shared.relayEntitlement else {
             throw NoiseChannelError.subscriptionRequired
         }
-        let (status, body) = try await sendSubscription(entitlement, to: url, method: "POST")
+        var (status, body) = try await sendSubscription(entitlement, to: url, method: "POST")
+        for delay in justSubscribed ? [1, 2, 4, 8] : [] where status == 402 {
+            try await Task.sleep(for: .seconds(delay))
+            (status, body) = try await sendSubscription(entitlement, to: url, method: "POST")
+        }
         switch status {
         case 200: return
         case 402: throw NoiseChannelError.subscriptionRequired
@@ -155,9 +161,10 @@ final class RelayConnections {
     }
 
     /// Pairs a new device key over a one-off channel; an unpaired key may only call `POST /register`.
-    func pair(_ pairing: RelayPairing, setupToken: String, deviceName: String, serverName: String) async throws -> ServerConfig {
+    func pair(_ pairing: RelayPairing, setupToken: String, deviceName: String, justSubscribed: Bool = false,
+              serverName: String) async throws -> ServerConfig {
         if pairing.url.isRelayDeviceURL, PurchaseManager.shared.isRelaySubscribed {
-            try await attachSubscription(to: pairing.url)
+            try await attachSubscription(to: pairing.url, justSubscribed: justSubscribed)
         }
         let deviceKey = NoiseKeyPair()
         let channel = try await NoiseChannel.connect(url: pairing.url, machineKey: pairing.machineKey,

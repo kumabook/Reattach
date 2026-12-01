@@ -254,7 +254,7 @@ async fn pair_mac_app(data_dir: &Path, app: &Path, server_url: &str) -> Result<(
     Err("Reattach for Mac did not finish connecting.".into())
 }
 
-fn percent_encode(s: &str) -> String {
+pub(crate) fn percent_encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
@@ -597,10 +597,13 @@ mod tests {
         assert_eq!(connection.relay_url(), Some("wss://relay.example"));
         assert!(connection.daemon_args().is_empty());
         assert_eq!(
-            crate::setup_url(&pairing, "token"),
-            format!("{}&setup_token=token", pairing)
+            crate::named_setup_url(&pairing, "token", Some("Kuma's Mac")),
+            format!("{}&setup_token=token&name=Kuma%27s%20Mac", pairing)
         );
-        assert_eq!(crate::setup_url("https://host", "token"), "https://host?setup_token=token");
+        assert_eq!(
+            crate::named_setup_url("https://host", "token", Some("Kuma's Mac")),
+            "https://host?setup_token=token"
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 

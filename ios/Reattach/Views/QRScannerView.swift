@@ -30,6 +30,9 @@ struct QRScannerView: View {
     @State private var cfAccessClientSecret: String = ""
     @State private var pendingRelay: (pairing: RelayPairing, setupToken: String)?
     @State private var showRelaySubscription = false
+    @State private var relaySubscribed = false
+    /// Runs once the sheet on screen has gone, so a follow-up sheet or alert isn't dropped mid-dismissal.
+    @State private var afterSheetDismissal: (() -> Void)?
 
     var body: some View {
         NavigationStack {
@@ -100,7 +103,7 @@ struct QRScannerView: View {
             } message: {
                 Text(errorMessage ?? String(localized: "Unknown error"))
             }
-            .sheet(item: $scannedServer) { server in
+            .sheet(item: $scannedServer, onDismiss: runAfterSheetDismissal) { server in
                 ServerConfirmView(
                     serverURL: server.serverURL,
                     serverName: $serverName,
@@ -109,14 +112,16 @@ struct QRScannerView: View {
                     showsCloudflareAccess: server.relay == nil,
                     usesAnywhere: server.relay?.url.isRelayDeviceURL == true,
                     onRegister: {
-                        scannedServer = nil
-                        if let relay = server.relay {
-                            registerRelayDevice(relay, setupToken: server.setupToken)
-                            return
+                        afterSheetDismissal = {
+                            if let relay = server.relay {
+                                registerRelayDevice(relay, setupToken: server.setupToken)
+                                return
+                            }
+                            pendingServerURL = server.serverURL
+                            pendingSetupToken = server.setupToken
+                            registerDevice(serverURL: server.serverURL, setupToken: server.setupToken)
                         }
-                        pendingServerURL = server.serverURL
-                        pendingSetupToken = server.setupToken
-                        registerDevice(serverURL: server.serverURL, setupToken: server.setupToken)
+                        scannedServer = nil
                     },
                     onCancel: {
                         scannedServer = nil
@@ -128,15 +133,17 @@ struct QRScannerView: View {
                 )
             }
             .sheet(isPresented: $showRelaySubscription, onDismiss: {
-                if pendingRelay != nil {
-                    pendingRelay = nil
+                guard let pending = pendingRelay else { return }
+                pendingRelay = nil
+                if relaySubscribed {
+                    relaySubscribed = false
+                    registerRelayDevice(pending.pairing, setupToken: pending.setupToken, justSubscribed: true)
+                } else {
                     isScanning = true
                 }
             }) {
                 RelaySubscriptionView {
-                    guard let pending = pendingRelay else { return }
-                    pendingRelay = nil
-                    registerRelayDevice(pending.pairing, setupToken: pending.setupToken)
+                    relaySubscribed = true
                 }
             }
             .fullScreenCover(isPresented: $showCloudflareAuth) {
@@ -187,18 +194,27 @@ struct QRScannerView: View {
                 showError = true
                 return
             }
+            if let name = components.queryItems?.first(where: { $0.name == "name" })?.value, !name.isEmpty {
+                serverName = name
+            }
             scannedServer = ScannedServer(serverURL: relay.url.absoluteString, setupToken: setupToken, relay: relay)
             return
         }
         scannedServer = ScannedServer(serverURL: baseURL, setupToken: setupToken)
     }
 
-    private func registerRelayDevice(_ relay: RelayPairing, setupToken: String) {
+    private func runAfterSheetDismissal() {
+        let action = afterSheetDismissal
+        afterSheetDismissal = nil
+        action?()
+    }
+
+    private func registerRelayDevice(_ relay: RelayPairing, setupToken: String, justSubscribed: Bool = false) {
         isRegistering = true
         Task {
             do {
                 let serverConfig = try await RelayConnections.shared.pair(
-                    relay, setupToken: setupToken, deviceName: UIDevice.current.name,
+                    relay, setupToken: setupToken, deviceName: UIDevice.current.name, justSubscribed: justSubscribed,
                     serverName: serverName.isEmpty ? (relay.url.host ?? relay.url.absoluteString) : serverName)
                 ServerConfigManager.shared.addServer(serverConfig)
                 ServerConfigManager.shared.setActiveServer(serverConfig.id)

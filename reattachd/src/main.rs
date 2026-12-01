@@ -477,8 +477,34 @@ fn configured_port() -> u16 {
 }
 
 fn setup_url(url: &str, token: &str) -> String {
+    named_setup_url(url, token, computer_name().as_deref())
+}
+
+/// Noise pairing URLs carry the computer's name, since the app would otherwise name every
+/// Reattach Anywhere server after the relay's host.
+fn named_setup_url(url: &str, token: &str, name: Option<&str>) -> String {
     let separator = if url.contains('?') { '&' } else { '?' };
-    format!("{}{}setup_token={}", url, separator, token)
+    let mut setup = format!("{}{}setup_token={}", url, separator, token);
+    if let (true, Some(name)) = (url.starts_with("ws://") || url.starts_with("wss://"), name) {
+        setup.push_str(&format!("&name={}", init::percent_encode(name)));
+    }
+    setup
+}
+
+fn computer_name() -> Option<String> {
+    let mut command = if cfg!(target_os = "macos") {
+        let mut command = std::process::Command::new("scutil");
+        command.args(["--get", "ComputerName"]);
+        command
+    } else {
+        std::process::Command::new("hostname")
+    };
+    command
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        .filter(|name| !name.is_empty())
 }
 
 fn print_setup_qr(setup_url: &str, token_note: &str) {
