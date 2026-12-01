@@ -282,6 +282,16 @@ reattachd init
 curl -fsSL https://raw.githubusercontent.com/kumabook/Reattach/main/install.sh | sh
 reattachd init</code></pre>
 
+                    <h3>つなぎ方を選ぶ</h3>
+                    <p>アプリの最初の画面で選んだつなぎ方に合わせて、オプションを付けて実行します。</p>
+                    <ul>
+                        <li><strong>Reattach Anywhere</strong>：<code>reattachd init --anywhere</code>。外出先から使えます。VPN もドメインも、ポートを開ける設定もいりません。通信は iPhone と reattachd の間で暗号化され、中継サーバーにも中身は見えません。アプリ内のサブスクリプションで、最初の 1 か月は無料、1 つの契約でマシン 8 台まで使えます。</li>
+                        <li><strong>同じ Wi-Fi</strong>：<code>reattachd init --lan</code>。家やオフィスの中だけで使うなら無料です。iPhone からマシンに直接つなぎ、通信は暗号化されます。</li>
+                        <li><strong>Tailscale</strong>：<code>reattachd init</code>。Tailscale が入っていれば自動で見つけて設定します。</li>
+                        <li><strong>自分のドメイン</strong>：<code>reattachd init --url https://…</code>。Cloudflare Tunnel などで reattachd を HTTPS で公開します（次の「Tailscale がない場合」）。</li>
+                    </ul>
+                    <p>Reattach Anywhere と同じ Wi-Fi での接続には、reattachd 3.0.0 以降と Reattach 3.0.0 以降が必要です。</p>
+
                     <h3>Tailscale がない場合</h3>
                     <p>通信は HTTPS だけなので、Tailscale は必須ではありません。Cloudflare Tunnel を使えば、ポートを開けずに外からつながり、iPhone に VPN アプリも要りません。Cloudflare で管理しているドメインがあれば、次の 3 ステップです。</p>
                     <ol>

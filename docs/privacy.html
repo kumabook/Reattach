@@ -186,7 +186,7 @@
             <p>This Privacy Policy describes how Reattach ("the App") handles your information.</p>
 
             <h2>Data Collection</h2>
-            <p>Reattach does not collect, store, or transmit any personal data to external servers operated by the developer.</p>
+            <p>Reattach does not collect, store, or transmit any personal data to external servers operated by the developer. What the relay handles when you use Reattach Anywhere is described under "Reattach Anywhere" below.</p>
 
             <h2>Data Storage</h2>
             <p>The following data is stored locally on your device:</p>
@@ -194,11 +194,21 @@
                 <li>Server connection settings (URL, authentication tokens)</li>
                 <li>Saved commands</li>
                 <li>Push notification device tokens</li>
+                <li>The device key used for encrypted connections (stored in the Keychain)</li>
             </ul>
             <p>This data remains on your device and is not shared with third parties.</p>
 
             <h2>Network Communication</h2>
-            <p>The App communicates directly with the server (reattachd) that you configure. This connection is between your device and your own server — no data passes through any intermediary servers operated by the developer.</p>
+            <p>When you connect on the same Wi-Fi, over Tailscale, or through your own domain, the App communicates directly with the server (reattachd) that you configure. This connection is between your device and your own server — no data passes through any intermediary servers operated by the developer.</p>
+
+            <h2>Reattach Anywhere</h2>
+            <p>When you use Reattach Anywhere, traffic between the App and reattachd passes through a relay the developer runs on Cloudflare (anywhere.tmux.kumabook.tokyo).</p>
+            <ul>
+                <li>The traffic is encrypted between your device and reattachd (Noise Protocol). Only your device and reattachd hold the keys, so the relay cannot decrypt it, and the developer cannot see your tmux screens or what you type.</li>
+                <li>The relay stores only a randomly generated ID for each machine, a hash of the token that identifies the machine, and the subscription's App Store original transaction ID and expiry for that machine. It never receives your name, email address, or Apple ID.</li>
+                <li>To check that the subscription is active, the relay looks up the transaction ID with Apple's App Store Server API. Apple processes payments; the developer receives no payment details.</li>
+                <li>The relay keeps no logs of your traffic or connections of its own. Information Cloudflare handles in transit, such as your IP address, is subject to Cloudflare's privacy policy.</li>
+            </ul>
 
             <h2>Push Notifications</h2>
             <p>If you enable push notifications, Apple Push Notification service (APNs) is used to deliver notifications to your device. Your device token is stored on your configured server to enable this functionality.</p>
@@ -212,7 +222,7 @@
             <h2>Contact</h2>
             <p>If you have any questions about this Privacy Policy, please contact us via <a href="https://github.com/kumabook/Reattach/issues">GitHub Issues</a>.</p>
 
-            <p class="last-updated">Last updated: January 25, 2026</p>
+            <p class="last-updated">Last updated: December 1, 2026</p>
         </div>
     </main>
 

@@ -273,6 +273,16 @@ reattachd init
 curl -fsSL https://raw.githubusercontent.com/kumabook/Reattach/main/install.sh | sh
 reattachd init</code></pre>
 
+                    <h3>Choose how to connect</h3>
+                    <p>Add the option that matches the connection you picked on the app's first screens.</p>
+                    <ul>
+                        <li><strong>Reattach Anywhere</strong>: <code>reattachd init --anywhere</code>. Works on the go, with no VPN, no domain, and no ports to open. Traffic is encrypted between your iPhone and reattachd, so the relay can't read it. It's an in-app subscription with the first month free, and one subscription covers up to eight machines.</li>
+                        <li><strong>Same Wi-Fi</strong>: <code>reattachd init --lan</code>. Free if you only use Reattach at home or in the office. Your iPhone connects to the machine directly, and traffic is encrypted.</li>
+                        <li><strong>Tailscale</strong>: <code>reattachd init</code>. Tailscale is detected and set up automatically.</li>
+                        <li><strong>Your own domain</strong>: <code>reattachd init --url https://…</code>. Serve reattachd over HTTPS with a Cloudflare Tunnel or another proxy (see "No Tailscale?" below).</li>
+                    </ul>
+                    <p>Reattach Anywhere and same Wi-Fi connections require reattachd 3.0.0 or later and Reattach 3.0.0 or later.</p>
+
                     <h3>No Tailscale?</h3>
                     <p>Reattach only needs HTTPS, so Tailscale is optional. With a Cloudflare Tunnel your machine is reachable without opening a port, and your iPhone needs no VPN app. If you have a domain on Cloudflare, it takes three steps:</p>
                     <ol>
