@@ -198,7 +198,7 @@ pub async fn run(data_dir: PathBuf, options: InitOptions) {
     if connection.relay_url() == Some(crate::relay::ANYWHERE_URL) {
         println!(
             "  Reattach Anywhere is a subscription in the iPhone app (first month free),\n  \
-             offered after you scan the code. It needs Reattach for iOS 3.0 or later."
+             offered after you scan the code. It needs Reattach for iOS 3.0.0 or later."
         );
     }
     println!("  To pair another device later, run `reattachd setup`.\n");

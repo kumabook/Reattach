@@ -1536,7 +1536,7 @@ dependencies = [
 
 [[package]]
 name = "reattachd"
-version = "2.2.1"
+version = "3.0.0"
 dependencies = [
  "a2",
  "axum",
