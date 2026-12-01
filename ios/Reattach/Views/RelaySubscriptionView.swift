@@ -49,7 +49,7 @@ struct RelaySubscriptionView: View {
                 .font(.largeTitle)
                 .fontWeight(.bold)
 
-            Text(String(localized: "Reach your tmux from anywhere, with nothing to set up"))
+            Text(String(localized: "Reach your usual tmux on the go"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

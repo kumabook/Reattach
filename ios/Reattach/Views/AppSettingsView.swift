@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 struct AppSettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -11,6 +12,11 @@ struct AppSettingsView: View {
     @State private var failures: [String] = []
     @State private var purchaseManager = PurchaseManager.shared
     @State private var showUpgrade = false
+    @State private var showAnywhere = false
+    @State private var manageSubscriptions = false
+    private var usesAnywhere: Bool {
+        ServerConfigManager.shared.servers.contains { $0.relay?.url.isRelayDeviceURL == true }
+    }
 
     var body: some View {
         NavigationStack {
@@ -35,6 +41,20 @@ struct AppSettingsView: View {
                     Label(String(localized: "Reattach Pro"), systemImage: "star")
                 } footer: {
                     Text("Unlimited servers, bookmarks and favorite directories, and replies from Apple Watch.")
+                }
+
+                if usesAnywhere || purchaseManager.isRelaySubscribed {
+                    Section {
+                        if purchaseManager.isRelaySubscribed {
+                            Label(String(localized: "Subscribed"), systemImage: "checkmark.seal.fill")
+                                .foregroundStyle(.green)
+                            Button(String(localized: "Manage Subscription")) { manageSubscriptions = true }
+                        } else {
+                            Button(String(localized: "Subscribe or Restore")) { showAnywhere = true }
+                        }
+                    } header: {
+                        Label(String(localized: "Reattach Anywhere"), systemImage: "antenna.radiowaves.left.and.right")
+                    }
                 }
 
                 Section {
@@ -80,6 +100,8 @@ struct AppSettingsView: View {
                 syncing = false
             }
             .sheet(isPresented: $showUpgrade) { UpgradeView() }
+            .sheet(isPresented: $showAnywhere) { RelaySubscriptionView() }
+            .manageSubscriptionsSheet(isPresented: $manageSubscriptions)
             .alert(String(localized: "Error"), isPresented: .constant(!showUpgrade && purchaseManager.errorMessage != nil)) {
                 Button(String(localized: "OK")) { purchaseManager.errorMessage = nil }
             } message: {

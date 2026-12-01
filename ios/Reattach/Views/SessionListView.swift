@@ -5,6 +5,7 @@
 
 import SwiftUI
 import Observation
+import ReattachNoise
 
 // MARK: - PaneIcon
 
@@ -209,6 +210,17 @@ struct SessionListView: View {
             Button(String(localized: "OK")) {}
         } message: {
             Text(viewModel.errorMessage)
+        }
+        .alert(String(localized: "Reattach Anywhere Subscription Required"), isPresented: $viewModel.needsAnywhere) {
+            Button(String(localized: "Subscribe or Restore")) { viewModel.showAnywhere = true }
+            Button(String(localized: "Cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "This server connects through Reattach Anywhere. Subscribe or restore your purchase to keep using it."))
+        }
+        .sheet(isPresented: $viewModel.showAnywhere) {
+            RelaySubscriptionView {
+                Task { await viewModel.loadSessions() }
+            }
         }
         .task {
             await loadAndRestorePane()
@@ -859,6 +871,8 @@ class SessionListViewModel {
     var isLoading = false
     var showError = false
     var errorMessage = ""
+    var needsAnywhere = false
+    var showAnywhere = false
 
     private let api = ReattachAPI.shared
     private var loadGeneration = 0
@@ -934,6 +948,10 @@ class SessionListViewModel {
         } catch let error as APIError {
             guard generation == loadGeneration, !Task.isCancelled, !silently else { return false }
             if case .unauthorized = error {
+                return false
+            }
+            if case .networkError(NoiseChannelError.subscriptionRequired) = error {
+                needsAnywhere = true
                 return false
             }
             errorMessage = error.localizedDescription

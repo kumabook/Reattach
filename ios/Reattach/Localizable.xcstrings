@@ -3927,23 +3927,6 @@
         }
       }
     },
-    "Reach your tmux from anywhere, with nothing to set up": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reach your tmux from anywhere, with nothing to set up"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定なしで、どこからでも tmux へ"
-          }
-        }
-      }
-    },
     "No VPN or Domain": {
       "extractionState": "manual",
       "localizations": {
@@ -4467,6 +4450,73 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 つのサブスクリプションで %lld 台まで使えます"
+          }
+        }
+      }
+    },
+    "Manage Subscription": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブスクリプションを管理"
+          }
+        }
+      }
+    },
+    "Reach your usual tmux on the go": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reach your usual tmux on the go"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外出先から、いつもの tmux へ"
+          }
+        }
+      }
+    },
+    "Reattach Anywhere Subscription Required": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere のサブスクリプションが必要です"
+          }
+        }
+      }
+    },
+    "Subscribe or Restore": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購入または復元"
+          }
+        }
+      }
+    },
+    "Subscribed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用中"
+          }
+        }
+      }
+    },
+    "This server connects through Reattach Anywhere. Subscribe or restore your purchase to keep using it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーは Reattach Anywhere でつながっています。使い続けるには、購入するか、購入を復元してください。"
           }
         }
       }
