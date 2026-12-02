@@ -151,3 +151,12 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 - 2.2.1 sends such keys to the pane with plain `send-keys -t`. Prefix keys, keys bound in the client's current key table, and keys while the pane is in a mode still use `-K`. Covered by an ignored integration test that starts an isolated tmux server.
 - Published `v2.2.1` (Release workflow and Homebrew tap). The review server now runs the 2.2.1 Linux musl artifact (previous binary kept as `/usr/local/bin/reattachd.2.2.0`). The iOS 2.2.0 submission needs no change.
 
+## Submission record — 2026-12-01 (iOS 3.0.0)
+
+### iOS 3.0.0 (68, then 69)
+
+- Published daemon `v3.0.0` first (Release workflow and Homebrew tap). The review server now runs the 3.0.0 Linux musl artifact (previous binary kept as `/usr/local/bin/reattachd.2.2.1`) and is paired with Reattach Anywhere as well as Cloudflare. reattachd keeps one setup token per data directory, so one reusable token serves both review QR codes; App Review allows one attachment, so the two codes are combined in one image labelled A (Anywhere) and B (Cloudflare).
+- New screenshots, header image and text for 3.0 (`fastlane/screenshot_sources`, `fastlane/metadata`), uploaded with deliver and `fastlane/upload_creative_assets.rb 3.0.0 --replace`. deliver overwrites the review notes with `fastlane/metadata/review_information/notes.txt`, so the 3.0.0 notes were patched again afterwards.
+- The first subscription cannot be submitted through the API (`FIRST_SUBSCRIPTION_MUST_BE_SUBMITTED_ON_VERSION`). In App Store Connect, add the subscription and its group for review, then the version, and submit them together.
+- Build 68 was rejected under 2.1(b): the reviewer could not find the subscription. Build 69 (uploaded manually with `xcodebuild -exportArchive`) offers Subscribe or Restore on the Anywhere setup step and always shows the Reattach Anywhere section in App Settings. After switching the build, Update Review has to be pressed before Resubmit is enabled.
+- Approved on 2026-12-02 with the subscription (¥300 / $1.99 a month, first month free, 175 territories). Released manually on 2026-12-02, and `main` pushed for the website.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 — Daemon released 2026-12-01
+## 3.0.0 — Daemon released 2026-12-01; iOS released 2026-12-02
 
 ### Daemon
 
@@ -11,6 +11,14 @@
 - reattachd pings the relay and reconnects when it stops answering, and the relay reports a machine silent for 75 seconds as offline.
 - `reattachd init --relay <wss://…>` uses a relay you host yourself (`relay/` in this repository).
 - Existing connections (Tailscale, your own domain, plain HTTP on a local network) work as before with Reattach 2.x.
+
+### iOS
+
+- Reattach Anywhere: scan the QR code from `reattachd init --anywhere` to reach the computer on the go, with no VPN or domain. It is a monthly subscription with the first month free, offered on the Anywhere setup step and in App Settings.
+- Same Wi-Fi: scan the QR code from `reattachd init --lan` to connect directly, encrypted and free.
+- The first screens ask where Reattach will be used and how to connect, and show the matching `reattachd init` command.
+- App Settings has a Write a Review link. After the tenth permission request answered, the system review prompt may appear once.
+- Reattach Anywhere and same Wi-Fi connections need reattachd 3.0.0 or later.
 
 ## 2.2.1 — Daemon released 2026-11-30
 
