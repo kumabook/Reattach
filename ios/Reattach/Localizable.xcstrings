@@ -1081,19 +1081,19 @@
         }
       }
     },
-    "Tap Edit to add commands": {
+    "Tap + to add a command": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap Edit to add commands"
+            "value": "Tap + to add a command"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「編集」からコマンドを追加できます"
+            "value": "＋ からコマンドを追加できます"
           }
         }
       }

@@ -3,3 +3,4 @@
 • If the camera is off for Reattach, the scanner now says so and opens Settings.
 • Demo mode has a Set Up a Server button to go back to setup.
 • Fixed a pane opened from a notification staying black without a keyboard.
+• Add a saved command with the + button in the command list.

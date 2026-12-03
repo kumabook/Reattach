@@ -187,6 +187,8 @@ struct CommandPickerView: View {
     @State private var savingHistoryItem: CommandHistoryItem?
     @State private var editingCommand: SavedCommand?
     @State private var isReordering = false
+    @State private var showAddSheet = false
+    @State private var showUpgrade = false
     var onCommandSelected: (String) -> Void
     var onCommandInsert: ((String) -> Void)?
     var onEditCommands: () -> Void
@@ -238,6 +240,24 @@ struct CommandPickerView: View {
                         }
                     }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    if selectedTab == .saved && !isReordering {
+                        Button(String(localized: "Add Command"), systemImage: "plus") {
+                            if commandManager.canAddCommand {
+                                showAddSheet = true
+                            } else {
+                                showUpgrade = true
+                            }
+                        }
+                        .accessibilityIdentifier("addSavedCommand")
+                    }
+                }
+            }
+            .sheet(isPresented: $showAddSheet) {
+                CommandFormView(mode: .add)
+            }
+            .sheet(isPresented: $showUpgrade) {
+                UpgradeView()
             }
             .sheet(item: $savingHistoryItem) { item in
                 SaveFromHistoryView(command: item.command)
@@ -254,7 +274,7 @@ struct CommandPickerView: View {
             ContentUnavailableView(
                 String(localized: "No Saved Commands"),
                 systemImage: "bookmark",
-                description: Text(String(localized: "Tap Edit to add commands"))
+                description: Text(String(localized: "Tap + to add a command"))
             )
         } else {
             List {
