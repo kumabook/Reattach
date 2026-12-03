@@ -89,6 +89,9 @@ struct QRScannerView: View {
             }
             .navigationTitle(String(localized: "Scan QR Code"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.black.opacity(0.7), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "Cancel"), systemImage: "xmark") {
