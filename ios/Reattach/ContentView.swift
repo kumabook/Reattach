@@ -200,7 +200,6 @@ private struct SetupWelcomeView: View {
 
 private struct SetupOnTheGoView: View {
     let onChoose: (SetupConnection) -> Void
-    @State private var purchaseManager = PurchaseManager.shared
 
     var body: some View {
         SetupPage {
@@ -228,10 +227,7 @@ private struct SetupOnTheGoView: View {
 
     private var anywhereDetail: String {
         let summary = String(localized: "Reattach's service for reaching your computer on the go. No VPN or domain needed. Traffic passes through Reattach's servers, but it's encrypted, so its contents can't be seen.")
-        let pricing = purchaseManager.relayPrice.map {
-            String(localized: "First month free, then \($0) per month.")
-        } ?? String(localized: "First month free.")
-        return "\(summary)\n\(pricing)"
+        return "\(summary)\n\(String(localized: "First month free."))"
     }
 }
 

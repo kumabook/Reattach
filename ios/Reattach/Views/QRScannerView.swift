@@ -18,6 +18,7 @@ struct ScannedServer: Identifiable {
 struct QRScannerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isScanning = true
+    @State private var cameraUnavailable = false
     @State private var isRegistering = false
     @State private var errorMessage: String?
     @State private var showError = false
@@ -41,9 +42,26 @@ struct QRScannerView: View {
             ZStack {
                 QRCodeScannerRepresentable(
                     isScanning: $isScanning,
-                    onCodeScanned: handleScannedCode
+                    onCodeScanned: handleScannedCode,
+                    onCameraUnavailable: { cameraUnavailable = true }
                 )
                 .ignoresSafeArea()
+
+                if cameraUnavailable {
+                    ContentUnavailableView {
+                        Label(String(localized: "Camera Unavailable"), systemImage: "camera.fill")
+                    } description: {
+                        Text(String(localized: "Allow camera access for Reattach in Settings to scan the QR code."))
+                    } actions: {
+                        Button(String(localized: "Open Settings")) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .foregroundStyle(.white)
+                }
 
                 VStack {
                     Spacer()
@@ -434,12 +452,9 @@ extension ServerConfirmView {
             return purchaseManager.isPro ? nil : String(localized: "Connects through your own relay, which Reattach Pro unlocks.")
         }
         guard usesAnywhere, !purchaseManager.isRelaySubscribed else { return nil }
-        guard let price = purchaseManager.relayPrice else {
-            return String(localized: "Connects through Reattach Anywhere, a subscription in this app.")
-        }
         return purchaseManager.isRelayTrialAvailable
-            ? String(localized: "Connects through Reattach Anywhere: free for 1 month, then \(price) per month.")
-            : String(localized: "Connects through Reattach Anywhere: \(price) per month.")
+            ? String(localized: "Connects through Reattach Anywhere, a subscription in this app. The first month is free.")
+            : String(localized: "Connects through Reattach Anywhere, a subscription in this app.")
     }
 }
 
@@ -542,6 +557,7 @@ struct CloudflareWebView: UIViewRepresentable {
 struct QRCodeScannerRepresentable: UIViewControllerRepresentable {
     @Binding var isScanning: Bool
     let onCodeScanned: (String) -> Void
+    let onCameraUnavailable: () -> Void
 
     func makeUIViewController(context: Context) -> QRScannerViewController {
         let controller = QRScannerViewController()
@@ -558,24 +574,31 @@ struct QRCodeScannerRepresentable: UIViewControllerRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onCodeScanned: onCodeScanned)
+        Coordinator(onCodeScanned: onCodeScanned, onCameraUnavailable: onCameraUnavailable)
     }
 
     class Coordinator: NSObject, QRScannerViewControllerDelegate {
         let onCodeScanned: (String) -> Void
+        let onCameraUnavailable: () -> Void
 
-        init(onCodeScanned: @escaping (String) -> Void) {
+        init(onCodeScanned: @escaping (String) -> Void, onCameraUnavailable: @escaping () -> Void) {
             self.onCodeScanned = onCodeScanned
+            self.onCameraUnavailable = onCameraUnavailable
         }
 
         func didScanCode(_ code: String) {
             onCodeScanned(code)
+        }
+
+        func cameraUnavailable() {
+            onCameraUnavailable()
         }
     }
 }
 
 protocol QRScannerViewControllerDelegate: AnyObject {
     func didScanCode(_ code: String)
+    func cameraUnavailable()
 }
 
 class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
@@ -586,11 +609,31 @@ class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsD
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setupCamera()
+        print("CAMDBG status=\(AVCaptureDevice.authorizationStatus(for: .video).rawValue) default=\(String(describing: AVCaptureDevice.default(for: .video)))")
+        for name in [AVCaptureSession.runtimeErrorNotification, AVCaptureSession.wasInterruptedNotification, AVCaptureSession.interruptionEndedNotification, AVCaptureSession.didStartRunningNotification, AVCaptureSession.didStopRunningNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { n in print("CAMDBG \(n.name.rawValue) \(n.userInfo ?? [:])") }
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            setupCamera()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async { [weak self] in
+                    if granted {
+                        self?.setupCamera()
+                    } else {
+                        self?.delegate?.cameraUnavailable()
+                    }
+                }
+            }
+        default:
+            delegate?.cameraUnavailable()
+        }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        print("CAMDBG layout bounds=\(view.bounds) layer=\(previewLayer != nil)")
         previewLayer?.frame = view.bounds
     }
 
@@ -601,6 +644,8 @@ class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsD
               let videoInput = try? AVCaptureDeviceInput(device: videoCaptureDevice),
               session.canAddInput(videoInput)
         else {
+            print("CAMDBG setup failed device=\(String(describing: AVCaptureDevice.default(for: .video)))")
+            delegate?.cameraUnavailable()
             return
         }
 
@@ -627,10 +672,12 @@ class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsD
     func startScanning() {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             self?.captureSession?.startRunning()
+            print("CAMDBG startRunning running=\(String(describing: self?.captureSession?.isRunning)) interrupted=\(String(describing: self?.captureSession?.isInterrupted))")
         }
     }
 
     func stopScanning() {
+        print("CAMDBG stopScanning")
         captureSession?.stopRunning()
     }
 

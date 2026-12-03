@@ -11,6 +11,10 @@
 - Pairing with your own relay (`reattachd init --relay`, see `relay/README.md`) is part of Reattach Pro; the Reattach Anywhere relay still takes the subscription.
 - The app sends the Reattach Anywhere subscription only to the Reattach Anywhere relay.
 - The QR code scanner's title stays readable over a bright camera image.
+- When the camera is off for Reattach, the scanner says so and opens Settings instead of staying black.
+- Demo mode has a Set Up a Server button that leaves the demo and returns to setup.
+- Setup and the pairing screen say the first month of Reattach Anywhere is free without quoting the monthly price; the subscription screen still shows it.
+- App Settings lists your own relay among the Reattach Pro features.
 
 ## 3.0.0 — Daemon released 2026-12-01; iOS released 2026-12-02
 

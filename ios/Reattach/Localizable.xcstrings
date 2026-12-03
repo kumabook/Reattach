@@ -1,6 +1,57 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Allow camera access for Reattach in Settings to scan the QR code.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow camera access for Reattach in Settings to scan the QR code."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR コードを読み取るには、設定で Reattach のカメラを許可してください。"
+          }
+        }
+      }
+    },
+    "Camera Unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera Unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを使えません"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を開く"
+          }
+        }
+      }
+    },
     "Open permission requests automatically": {
       "extractionState": "manual",
       "localizations": {
@@ -119,6 +170,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "終了"
+          }
+        }
+      }
+    },
+    "Set Up a Server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up a Server"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーを設定"
           }
         }
       }
@@ -2210,19 +2278,19 @@
         }
       }
     },
-    "Unlimited servers, bookmarks and favorite directories, and replies from Apple Watch.": {
+    "Unlimited servers, bookmarks and favorite directories, replies from Apple Watch, and connecting through your own relay.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unlimited servers, bookmarks and favorite directories, and replies from Apple Watch."
+            "value": "Unlimited servers, bookmarks and favorite directories, replies from Apple Watch, and connecting through your own relay."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サーバー、ブックマーク、お気に入りのディレクトリが無制限になり、Apple Watch から応答できます。"
+            "value": "サーバー、ブックマーク、お気に入りのディレクトリが無制限になり、Apple Watch から応答でき、自分の中継サーバーでつなげます。"
           }
         }
       }
@@ -4184,6 +4252,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reattach Anywhere（このアプリのサブスクリプション）でつなぎます。"
+          }
+        }
+      }
+    },
+    "Connects through Reattach Anywhere, a subscription in this app. The first month is free.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connects through Reattach Anywhere, a subscription in this app. The first month is free."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reattach Anywhere（このアプリのサブスクリプション）でつなぎます。最初の 1 か月は無料です。"
           }
         }
       }

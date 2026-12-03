@@ -37,7 +37,7 @@ struct AppSettingsView: View {
                 } header: {
                     Label(String(localized: "Reattach Pro"), systemImage: "star")
                 } footer: {
-                    Text("Unlimited servers, bookmarks and favorite directories, and replies from Apple Watch.")
+                    Text("Unlimited servers, bookmarks and favorite directories, replies from Apple Watch, and connecting through your own relay.")
                 }
 
                 Section {

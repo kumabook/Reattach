@@ -1,2 +1,4 @@
 • Running your own relay: deploy relay/ from the Reattach repository to your Cloudflare account, run reattachd init --relay, and pair with Reattach Pro. No subscription needed.
 • The QR code scanner's title is easier to read over a bright camera image.
+• If the camera is off for Reattach, the scanner now says so and opens Settings.
+• Demo mode has a Set Up a Server button to go back to setup.

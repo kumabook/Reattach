@@ -420,6 +420,11 @@ struct SessionListView: View {
                             }
                         }
                         .padding(.vertical, 4)
+                        Button(String(localized: "Set Up a Server"), systemImage: "qrcode.viewfinder") {
+                            ServerConfigManager.shared.disableDemoMode()
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("leaveDemo")
                     }
                 }
                 ForEach(viewModel.sessions) { session in
