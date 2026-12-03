@@ -1,42 +1,68 @@
 # Reattach
 
-**Reattach** is a remote tmux client for iOS — control your Mac's terminal sessions from anywhere.
+Your tmux sessions on iPhone, iPad, Apple Watch and the Mac menu bar – and a way to answer Claude Code and Codex when they stop to ask for permission.
 
-With optional coding agent integration, get push notifications when Claude Code or other AI assistants need your input.
+<p>
+  <img src="docs/images/sessions.png" width="220" alt="Sessions">
+  <img src="docs/images/pane.png" width="220" alt="A tmux pane">
+  <img src="docs/images/notifications.png" width="220" alt="Notifications">
+</p>
 
-## Concept
+[App Store](https://apps.apple.com/app/id6757171671) (iPhone, iPad, Apple Watch and Mac) · [Setup guide](https://reattach.tmux.kumabook.tokyo/setup.html) · [Changelog](CHANGELOG.md)
+
+- **The tmux you already use**: Reattach attaches to your existing sessions with the same pane layout, prefix, key bindings and copy mode. It doesn't wrap your coding agent or replace tmux.
+- **Answer your agents from anywhere**: when Claude Code or Codex waits for permission, you get a push notification and pick an option from the phone, a Home Screen widget or the watch, with the pane right there.
+- **Connect your way**: on the same Wi-Fi, over Tailscale, or from anywhere through the Reattach Anywhere relay. The relay only forwards end-to-end encrypted Noise frames.
+- **Open source**: the app, the daemon (`reattachd`, Rust) and the relay are MIT licensed and live in this repository.
+
+## Quick start
+
+```bash
+# macOS
+brew install kumabook/reattach/reattachd
+# Linux
+curl -fsSL https://raw.githubusercontent.com/kumabook/Reattach/main/install.sh | sh
+
+reattachd init               # Tailscale
+reattachd init --lan         # or the same Wi-Fi only
+reattachd init --anywhere    # or Reattach Anywhere
+```
+
+`reattachd init` starts reattachd at login, offers to add notification hooks for Claude Code and Codex, and shows a QR code. Scan it in the Reattach app and you're done. See [3. Configure network access](#3-configure-network-access) for how the options compare.
+
+## Pricing
+
+- **Free**: every tmux feature on iPhone and iPad, notifications, permission requests and widgets, one server, and Reattach for Mac with no limits.
+- **Reattach Pro** (one-time purchase): unlimited servers, replying from Apple Watch, and unlimited saved commands.
+- **Reattach Anywhere** (subscription, first month free): the hosted relay for connecting without a VPN or domain, for up to eight machines.
+
+Same Wi-Fi, Tailscale and Cloudflare Tunnel connections are free.
+
+## How it works
 
 ```
-┌─────────────────┐
-│   iOS App       │
-│  (iPhone/iPad)  │
-└────────┬────────┘
-         │ HTTPS
-         ▼
-┌─────────────────┐
-│ reattachd       │──────► tmux
-│ (Rust daemon)   │
-└─────────────────┘
-    Your machine
+ iPhone / iPad / Apple Watch / Mac
+               │
+               │  same Wi-Fi (Noise) · Tailscale (HTTPS)
+               │  Reattach Anywhere relay (Noise, end-to-end)
+               ▼
+┌───────────────────────┐
+│ reattachd             │──────► tmux
+│ (Rust daemon)         │
+└───────────────────────┘
+       Your machine
 ```
 
-- **Remote tmux access**: View and control tmux sessions from your iPhone/iPad
-- **Secure access**: End-to-end encrypted on the same Wi-Fi, over Tailscale, or from anywhere through the Reattach Anywhere relay; Cloudflare Tunnel also works
-- **Coding agent friendly**: Optional hooks for Claude Code / Codex push notifications
-- **Simple architecture**: reattachd is just a thin wrapper around tmux
-
-## Version 2.0 (release preparation)
-
-Version 2.0 adds tmux pane layouts with independent scrolling, native tmux prefix and copy-mode support, automatic clipboard transfer for copies confirmed from the app, terminal links, resilient streaming with slow-response and reconnecting indicators, independent pane navigation, and an English/Japanese interface. Update both the iOS app and `reattachd` to 2.0.1 to use the new tmux and clipboard features.
-
-See [the changelog](CHANGELOG.md) for release details and upgrade notes.
+reattachd runs next to tmux and talks to it through tmux control mode. Over the relay and on the same Wi-Fi, the app and reattachd speak Noise IK (`Noise_IK_25519_ChaChaPoly_SHA256`): the app pins the machine's key from the QR code, and the relay only sees ciphertext, a random machine ID, and connection times and sizes.
 
 ## Components
 
 | Component | Description |
 |-----------|-------------|
-| `reattachd` | Rust daemon that exposes tmux sessions via HTTP API |
-| `ios/` | iOS app for remote session control |
+| `reattachd/` | Rust daemon that exposes tmux sessions to the apps |
+| `ios/` | iPhone and iPad app, Apple Watch app and widgets |
+| `macos/` | Reattach for Mac, the menu bar app |
+| `relay/` | Reattach Anywhere relay (Cloudflare Workers) |
 | `hooks/` | Optional hooks for coding agent notifications |
 | `launchd/` | macOS service configuration |
 
