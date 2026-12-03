@@ -1,4 +1,4 @@
-Reattach 3.0.1 (73)
+Reattach 3.0.1 (74)
 
 • Your own relay: deploy relay/ to your Cloudflare account, run reattachd init --relay, and pair with Reattach Pro. No subscription needed. TestFlight purchases are not charged.
 • The Reattach Anywhere subscription is sent only to the Reattach Anywhere relay.
@@ -7,6 +7,7 @@ Reattach 3.0.1 (73)
 • Demo mode has a Set Up a Server button to go back to setup.
 • Permission notifications follow the iPhone's language (needs reattachd 3.0.1).
 • A pane opened from a notification shows its contents and takes the keyboard instead of staying black.
+• The command list has a + button to add a saved command.
 
 Test focus / 確認ポイント
 - Pairing with your own relay: Pro prompt without Pro, pairing after purchase / 自分の中継サーバー：Pro なしで購入画面、購入後にペアリング
@@ -15,3 +16,4 @@ Test focus / 確認ポイント
 - Leaving demo mode with Set Up a Server / デモの「サーバーを設定」で設定に戻れること
 - Tap a notification: the pane shows its contents and the keyboard works / 通知をタップ：ペインの中身が出て、キーボードが使えること
 - Japanese permission notifications with reattachd 3.0.1 / reattachd 3.0.1 で許可待ちの通知が日本語で出ること
+- Add a saved command with + in the command list, also from direct input / コマンド一覧の＋でコマンドを登録できること（直接入力モードからも）
