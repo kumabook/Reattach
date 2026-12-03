@@ -1,4 +1,2 @@
-• Reattach Anywhere：reattachd init --anywhere を実行して QR コードを読むだけで、VPN もドメインもなしに外出先から tmux につながります。通信は iPhone と reattachd の間で暗号化され、中継サーバーにも中身は見えません。月額のサブスクリプションで、最初の 1 か月は無料です。
-• 同じ Wi-Fi の中だけで使うなら、reattachd init --lan で無料・暗号化のままつながります。
-• 初回の画面で、使う場所とつなぎ方を選べるようにしました。
-• Reattach Anywhere と同じ Wi-Fi での接続には reattachd 3.0.0 以降が必要です。
+• 自分の中継サーバーに対応：Reattach のリポジトリの relay/ を自分の Cloudflare アカウントにデプロイし、reattachd init --relay を実行すると、Reattach Pro でつなげます。サブスクリプションは不要です。
+• QR コードを読み取る画面の見出しを、明るいカメラ映像の上でも読みやすくしました。

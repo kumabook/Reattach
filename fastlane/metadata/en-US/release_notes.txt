@@ -1,4 +1,2 @@
-• Reattach Anywhere: run reattachd init --anywhere and scan the QR code to reach your tmux on the go, with no VPN or domain. Traffic is encrypted between your iPhone and reattachd, so the relay can't read it. Monthly subscription with the first month free.
-• On the same Wi-Fi, reattachd init --lan connects for free, still encrypted.
-• The first screens now ask where you'll use Reattach and how to connect.
-• Reattach Anywhere and same Wi-Fi connections require reattachd 3.0.0 or later.
+• Running your own relay: deploy relay/ from the Reattach repository to your Cloudflare account, run reattachd init --relay, and pair with Reattach Pro. No subscription needed.
+• The QR code scanner's title is easier to read over a bright camera image.
