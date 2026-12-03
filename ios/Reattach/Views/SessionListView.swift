@@ -334,7 +334,7 @@ struct SessionListView: View {
             if let selected = selectedPane {
                 PaneDetailView(pane: selected.pane, windowName: selected.windowName, onSelectPane: { pane in
                     selectedPane = PaneNavigationItem(pane: pane, windowName: selected.windowName)
-                }) { state in
+                }, isStillPresented: { selectedPane != nil }) { state in
                     guard state.target != selectedPane?.pane.target else { return }
                     let identity = detailIdentity
                     let previousSelection = selectedPane?.pane.target

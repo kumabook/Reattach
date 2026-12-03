@@ -487,6 +487,9 @@ struct PaneDetailView: View {
     let windowName: String
     var onTmuxNavigation: ((TmuxNavigationState) -> Void)?
     var onSelectPane: ((Pane) -> Void)?
+    // SwiftUI can report a detail pushed by a programmatic selection, such as a tapped
+    // notification, as disappeared while it stays on screen.
+    var isStillPresented: (() -> Bool)?
     @AppStorage("show_tmux_window_layout") private var showWindowLayout = false
     @State private var layoutWindow: Window?
     @State private var configManager = ServerConfigManager.shared
@@ -506,8 +509,10 @@ struct PaneDetailView: View {
     @State private var isSplittingPane = false
     @AppStorage("direct_input_compose_enabled") private var composeEnabled = true
 
-    init(pane: Pane, windowName: String, onSelectPane: ((Pane) -> Void)? = nil, onTmuxNavigation: ((TmuxNavigationState) -> Void)? = nil) {
+    init(pane: Pane, windowName: String, onSelectPane: ((Pane) -> Void)? = nil, isStillPresented: (() -> Bool)? = nil,
+         onTmuxNavigation: ((TmuxNavigationState) -> Void)? = nil) {
         self.onSelectPane = onSelectPane
+        self.isStillPresented = isStillPresented
         self.onTmuxNavigation = onTmuxNavigation
         self.pane = pane
         self.windowName = windowName
@@ -1099,6 +1104,7 @@ struct PaneDetailView: View {
             } while !Task.isCancelled
         }
         .onDisappear {
+            guard isStillPresented?() != true else { return }
             viewModel.stopStreaming()
         }
         .onChange(of: scenePhase) { _, phase in
