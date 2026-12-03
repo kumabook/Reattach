@@ -1,13 +1,10 @@
-Reattach 3.0.0 (68)
+Reattach 3.0.1 (70)
 
-• Reattach Anywhere: run reattachd init --anywhere (reattachd 3.0.0) and scan the QR code to reach your tmux on the go, with no VPN or domain. Monthly subscription with the first month free. TestFlight purchases are not charged.
-• Same Wi-Fi: reattachd init --lan connects for free, encrypted end to end.
-• The first screens ask where you'll use Reattach and how to connect.
-• Apple Watch and widgets work with Reattach Anywhere and same Wi-Fi servers.
-• A lapsed subscription can be bought again or restored from the session list and App Settings.
+• Your own relay: deploy relay/ to your Cloudflare account, run reattachd init --relay, and pair with Reattach Pro. No subscription needed. TestFlight purchases are not charged.
+• The Reattach Anywhere subscription is sent only to the Reattach Anywhere relay.
+• The QR code scanner's title is readable over a bright camera image.
 
 Test focus / 確認ポイント
-- Pairing with reattachd init --anywhere and --lan / Anywhere と同じ Wi-Fi でのペアリング
-- Subscribing, restoring, and recovering from a lapsed subscription / 購入・復元・期限切れからの復帰
-- Apple Watch replies and widgets through Reattach Anywhere / Anywhere 経由の Apple Watch とウィジェット
-- Mobile data and switching networks / モバイル回線・ネットワーク切り替え
+- Pairing with your own relay: Pro prompt without Pro, pairing after purchase / 自分の中継サーバー：Pro なしで購入画面、購入後にペアリング
+- Reattach Anywhere pairing and subscription still work as in 3.0.0 / Anywhere のペアリングと購読が 3.0.0 と同じく動くこと
+- QR scanner title in light and dark surroundings / 明るい場所・暗い場所での QR 画面の見出し
