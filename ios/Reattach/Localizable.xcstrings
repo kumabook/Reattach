@@ -1,6 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@: Permission needed · %@": {
+      "comment": "Permission push from reattachd, localized on the device.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Permission needed · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: 許可待ち · %2$@"
+          }
+        }
+      }
+    },
     "Allow camera access for Reattach in Settings to scan the QR code.": {
       "extractionState": "manual",
       "localizations": {
@@ -82,6 +100,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "許可待ち"
+          }
+        }
+      }
+    },
+    "Permission is requested. Open the pane to check.": {
+      "comment": "Permission push from reattachd, localized on the device.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permission is requested. Open the pane to check."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作の許可が求められています。ペインを開いて確認してください。"
+          }
+        }
+      }
+    },
+    "Permission needed · %@": {
+      "comment": "Permission push from reattachd, localized on the device.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permission needed · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可待ち · %@"
           }
         }
       }

@@ -4,6 +4,7 @@
 
 ### Daemon
 
+- Permission notifications follow the iPhone's language: reattachd sends the title, and the body when no prompt was captured, as localization keys instead of fixed Japanese text. Apps before 3.0.1 show them in English.
 - `reattachd setup` without `--url` works for Reattach Anywhere, your own relay and same Wi-Fi even when the data directory has no saved server URL (set up before reattachd saved it): it rebuilds the pairing URL from the saved relay or local network setting.
 
 ### Relay
@@ -19,6 +20,7 @@
 - Demo mode has a Set Up a Server button that leaves the demo and returns to setup.
 - Setup and the pairing screen say the first month of Reattach Anywhere is free without quoting the monthly price; the subscription screen still shows it.
 - App Settings lists your own relay among the Reattach Pro features.
+- Japanese text for the permission notifications reattachd now sends as localization keys.
 
 ## 3.0.0 — Daemon released 2026-12-01; iOS released 2026-12-02
 

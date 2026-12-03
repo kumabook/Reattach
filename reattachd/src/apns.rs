@@ -62,6 +62,29 @@ fn default_permission_content() -> bool {
 
 /// Identifies the exact prompt a notification showed, so a reply from the
 /// notification can be rejected once the screen no longer matches.
+/// Permission pushes are localized on the device: the app's strings have these keys, and
+/// an app without them shows the English key itself.
+const PERMISSION_TITLE_KEY: &str = "Permission needed · %@";
+const PERMISSION_TITLE_ON_SERVER_KEY: &str = "%@: Permission needed · %@";
+const PERMISSION_BODY_KEY: &str = "Permission is requested. Open the pane to check.";
+const MAX_TITLE_LEN: usize = 40;
+
+fn permission_title(server_name: &str, target: &str) -> (&'static str, Vec<String>) {
+    if server_name.is_empty() {
+        return (PERMISSION_TITLE_KEY, vec![target.to_string()]);
+    }
+    let fixed = server_name.chars().count() + ": Permission needed · ".chars().count();
+    let target_chars: Vec<char> = target.chars().collect();
+    let target = if fixed + target_chars.len() > MAX_TITLE_LEN {
+        let keep = MAX_TITLE_LEN.saturating_sub(fixed + 3);
+        let tail: String = target_chars[target_chars.len().saturating_sub(keep)..].iter().collect();
+        format!("...{}", tail)
+    } else {
+        target.to_string()
+    };
+    (PERMISSION_TITLE_ON_SERVER_KEY, vec![server_name.to_string(), target])
+}
+
 pub struct PermissionPush<'a> {
     pub prompt: Option<&'a crate::permission_prompt::Prompt>,
     pub received_at: i64,
@@ -202,14 +225,12 @@ impl ApnsService {
 
     pub async fn send_permission(
         &self,
-        title: &str,
-        fallback_body: &str,
         pane_target: &str,
         push: PermissionPush<'_>,
     ) -> Result<(), ApnsError> {
         self.send(
-            title,
-            fallback_body,
+            "",
+            "",
             Some(pane_target),
             NotificationKind::Permission,
             Some(push),
@@ -246,7 +267,6 @@ impl ApnsService {
                 title.to_string()
             } else {
                 let full_title = format!("{}: {}", device_token.server_name, title);
-                const MAX_TITLE_LEN: usize = 40;
                 if full_title.chars().count() > MAX_TITLE_LEN {
                     let prefix = format!("{}: ...", device_token.server_name);
                     let prefix_len = prefix.chars().count();
@@ -265,10 +285,19 @@ impl ApnsService {
                 .and_then(|p| p.prompt)
                 .filter(|_| device_token.permission_content);
             let prompt_body = prompt.map(|p| p.body());
-            let builder = DefaultNotificationBuilder::new()
-                .set_title(&notification_title)
-                .set_body(prompt_body.as_deref().unwrap_or(body))
-                .set_sound("default");
+            let permission_title = pane_target
+                .filter(|_| permission.is_some())
+                .map(|target| permission_title(&device_token.server_name, target));
+            let mut builder = DefaultNotificationBuilder::new().set_sound("default");
+            builder = match &permission_title {
+                Some((key, args)) => builder.set_title_loc_key(key).set_title_loc_args(args),
+                None => builder.set_title(&notification_title),
+            };
+            builder = match (&prompt_body, &permission_title) {
+                (Some(prompt), _) => builder.set_body(prompt),
+                (None, Some(_)) => builder.set_loc_key(PERMISSION_BODY_KEY),
+                (None, None) => builder.set_body(body),
+            };
 
             let mut payload = builder.build(&device_token.token, options.clone());
             if let (Some(push), Some(_)) = (&permission, prompt) {
@@ -410,6 +439,21 @@ mod preference_tests {
 
 #[cfg(test)]
 mod registration_tests {
+    #[test]
+    fn permission_titles_are_localization_keys_with_the_server_and_pane() {
+        assert_eq!(
+            super::permission_title("", "webapp:0.0"),
+            ("Permission needed · %@", vec!["webapp:0.0".to_string()])
+        );
+        assert_eq!(
+            super::permission_title("MacBook", "webapp:0.0"),
+            ("%@: Permission needed · %@", vec!["MacBook".to_string(), "webapp:0.0".to_string()])
+        );
+        let (_, args) = super::permission_title("MacBook", "a-very-long-session-name:12.3");
+        assert_eq!(args[1], "...ame:12.3");
+        assert_eq!(format!("{}: Permission needed · {}", args[0], args[1]).chars().count(), 40);
+    }
+
     use super::*;
     use axum::{
         extract::State,

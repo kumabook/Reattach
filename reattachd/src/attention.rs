@@ -249,8 +249,6 @@ pub fn start_widget_monitor(
                     .await;
                 let _ = apns
                     .send_permission(
-                        &format!("許可待ち · {target}"),
-                        "操作の許可が求められています。ペインを開いて確認してください。",
                         target,
                         crate::apns::PermissionPush {
                             prompt: prompt.as_ref(),
