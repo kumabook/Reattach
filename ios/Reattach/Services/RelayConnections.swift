@@ -50,6 +50,11 @@ extension URL {
     /// Relay device URLs end in `/machines/<id>/devices`; on the local network the app talks to
     /// reattachd's `/noise` endpoint directly, with no relay or subscription.
     var isRelayDeviceURL: Bool { path.hasPrefix("/machines/") }
+
+    /// The Reattach Anywhere relay, which takes the subscription. Any other relay is one the user
+    /// runs, which Reattach Pro unlocks.
+    var isAnywhereRelay: Bool { isRelayDeviceURL && host?.lowercased() == "anywhere.tmux.kumabook.tokyo" }
+    var isOwnRelay: Bool { isRelayDeviceURL && !isAnywhereRelay }
 }
 
 extension Data {
@@ -163,7 +168,7 @@ final class RelayConnections {
     /// Pairs a new device key over a one-off channel; an unpaired key may only call `POST /register`.
     func pair(_ pairing: RelayPairing, setupToken: String, deviceName: String, justSubscribed: Bool = false,
               serverName: String) async throws -> ServerConfig {
-        if pairing.url.isRelayDeviceURL, PurchaseManager.shared.isRelaySubscribed {
+        if pairing.url.isAnywhereRelay, PurchaseManager.shared.isRelaySubscribed {
             try await attachSubscription(to: pairing.url, justSubscribed: justSubscribed)
         }
         let deviceKey = NoiseKeyPair()

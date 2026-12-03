@@ -1042,3 +1042,14 @@ struct NoiseKeyStoreTests {
     }
 }
 
+
+struct RelayURLTests {
+    @Test func tellsTheAnywhereRelayFromYourOwn() throws {
+        let anywhere = try #require(URL(string: "wss://anywhere.tmux.kumabook.tokyo/machines/abcdefghijklmnop/devices"))
+        let own = try #require(URL(string: "wss://reattach-relay.example.workers.dev/machines/abcdefghijklmnop/devices"))
+        let lan = try #require(URL(string: "ws://192.168.1.2:8788/noise"))
+        #expect(anywhere.isAnywhereRelay && !anywhere.isOwnRelay)
+        #expect(own.isOwnRelay && !own.isAnywhereRelay)
+        #expect(!lan.isOwnRelay && !lan.isAnywhereRelay)
+    }
+}

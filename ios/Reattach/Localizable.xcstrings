@@ -4560,6 +4560,57 @@
           }
         }
       }
+    },
+    "Connects through your own relay, which Reattach Pro unlocks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connects through your own relay, which Reattach Pro unlocks."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分で立てた中継サーバー経由でつなぎます。Reattach Pro で使えるようになります。"
+          }
+        }
+      }
+    },
+    "Your Own Relay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Own Relay"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分の中継サーバー"
+          }
+        }
+      }
+    },
+    "Connect from anywhere through a relay you run on Cloudflare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect from anywhere through a relay you run on Cloudflare"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloudflare に自分で立てた中継サーバーで、どこからでもつなげます"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

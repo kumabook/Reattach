@@ -141,7 +141,7 @@ class ServerConfigManager {
     }
 
     func removeServer(_ serverId: String) {
-        if let relay = servers.first(where: { $0.id == serverId })?.relay, relay.url.isRelayDeviceURL,
+        if let relay = servers.first(where: { $0.id == serverId })?.relay, relay.url.isAnywhereRelay,
            !servers.contains(where: { $0.id != serverId && $0.relay?.url == relay.url }) {
             Task { await RelayConnections.shared.detachSubscription(from: relay.url) }
         }

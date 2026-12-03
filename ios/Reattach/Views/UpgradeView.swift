@@ -70,6 +70,12 @@ struct UpgradeView: View {
             )
 
             FeatureRow(
+                icon: "point.3.connected.trianglepath.dotted",
+                title: String(localized: "Your Own Relay"),
+                description: String(localized: "Connect from anywhere through a relay you run on Cloudflare")
+            )
+
+            FeatureRow(
                 icon: "bookmark.fill",
                 title: String(localized: "Unlimited Bookmarks"),
                 description: String(localized: "Save as many commands and favorite directories as you need")

@@ -31,6 +31,8 @@ struct QRScannerView: View {
     @State private var pendingRelay: (pairing: RelayPairing, setupToken: String)?
     @State private var showRelaySubscription = false
     @State private var relaySubscribed = false
+    @State private var pendingOwnRelay: (pairing: RelayPairing, setupToken: String)?
+    @State private var purchaseManager = PurchaseManager.shared
     /// Runs once the sheet on screen has gone, so a follow-up sheet or alert isn't dropped mid-dismissal.
     @State private var afterSheetDismissal: (() -> Void)?
 
@@ -113,9 +115,14 @@ struct QRScannerView: View {
                     cfAccessClientId: $cfAccessClientId,
                     cfAccessClientSecret: $cfAccessClientSecret,
                     showsCloudflareAccess: server.relay == nil,
-                    usesAnywhere: server.relay?.url.isRelayDeviceURL == true,
+                    usesAnywhere: server.relay?.url.isAnywhereRelay == true,
+                    usesOwnRelay: server.relay?.url.isOwnRelay == true,
                     onRegister: {
                         afterSheetDismissal = {
+                            if let relay = server.relay, relay.url.isOwnRelay, !purchaseManager.isPro {
+                                pendingOwnRelay = (relay, server.setupToken)
+                                return
+                            }
                             if let relay = server.relay {
                                 registerRelayDevice(relay, setupToken: server.setupToken)
                                 return
@@ -134,6 +141,9 @@ struct QRScannerView: View {
                         isScanning = true
                     }
                 )
+            }
+            .sheet(isPresented: Binding(get: { pendingOwnRelay != nil }, set: { if !$0 { finishOwnRelayUpgrade() } })) {
+                UpgradeView()
             }
             .sheet(isPresented: $showRelaySubscription, onDismiss: {
                 guard let pending = pendingRelay else { return }
@@ -210,6 +220,16 @@ struct QRScannerView: View {
         let action = afterSheetDismissal
         afterSheetDismissal = nil
         action?()
+    }
+
+    private func finishOwnRelayUpgrade() {
+        guard let pending = pendingOwnRelay else { return }
+        pendingOwnRelay = nil
+        if purchaseManager.isPro {
+            registerRelayDevice(pending.pairing, setupToken: pending.setupToken)
+        } else {
+            isScanning = true
+        }
     }
 
     private func registerRelayDevice(_ relay: RelayPairing, setupToken: String, justSubscribed: Bool = false) {
@@ -342,6 +362,7 @@ struct ServerConfirmView: View {
     @Binding var cfAccessClientSecret: String
     var showsCloudflareAccess = true
     var usesAnywhere = false
+    var usesOwnRelay = false
     let onRegister: () -> Void
     let onCancel: () -> Void
 
@@ -360,8 +381,8 @@ struct ServerConfirmView: View {
                 } header: {
                     Text(String(localized: "Server"))
                 } footer: {
-                    if let anywhereNote {
-                        Text(anywhereNote)
+                    if let relayNote {
+                        Text(relayNote)
                     }
                 }
 
@@ -408,7 +429,10 @@ struct ServerConfirmView: View {
 }
 
 extension ServerConfirmView {
-    private var anywhereNote: String? {
+    private var relayNote: String? {
+        if usesOwnRelay {
+            return purchaseManager.isPro ? nil : String(localized: "Connects through your own relay, which Reattach Pro unlocks.")
+        }
         guard usesAnywhere, !purchaseManager.isRelaySubscribed else { return nil }
         guard let price = purchaseManager.relayPrice else {
             return String(localized: "Connects through Reattach Anywhere, a subscription in this app.")

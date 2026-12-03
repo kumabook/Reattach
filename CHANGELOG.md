@@ -6,6 +6,12 @@
 
 - A relay deployed without the App Store Server API key serves every device without asking for the subscription, so you can run your own relay on a free Cloudflare account and use it with `reattachd init --relay`. See `relay/README.md`.
 
+### iOS
+
+- Pairing with your own relay (`reattachd init --relay`, see `relay/README.md`) is part of Reattach Pro; the Reattach Anywhere relay still takes the subscription.
+- The app sends the Reattach Anywhere subscription only to the Reattach Anywhere relay.
+- The QR code scanner's title stays readable over a bright camera image.
+
 ## 3.0.0 — Daemon released 2026-12-01; iOS released 2026-12-02
 
 ### Daemon
