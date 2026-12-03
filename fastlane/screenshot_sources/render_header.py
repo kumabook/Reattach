@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Render the App Store "Header and Search Results" universal asset (5244 x 2950, 16:9).
 
-The same permission request in the Mac's tmux, on iPhone and on Apple Watch, under
-the headline, in the dark style of the store screenshots. The App Store crops this
-image differently per device; only a box about 1402 x 962 a little above the centre
-is always shown (the iPhone Duo search results show little more), so the headline
-stays inside it and the devices around it may be cut. Upload and place the PNGs from
-../app_store_assets with ../upload_creative_assets.rb.
+The same permission request in the Mac's tmux, on iPhone and on Apple Watch, under the
+headline, in the dark style of the store screenshots. The App Store crops this image
+differently per device; only the art safe area, 1402 x 962 at (1921, 660) in Apple's
+creative asset specifications, is always shown, so the headline stays inside it. The
+iPhone product page shows only the top of the image, so the devices start right under
+the headline and are meant to be cut. Upload and place the PNGs from ../app_store_assets
+with ../upload_creative_assets.rb.
 
     python3 fastlane/screenshot_sources/render_header.py
 """
@@ -20,7 +21,7 @@ root = Path(__file__).resolve().parents[1]
 out = root / "app_store_assets"
 SIZE = (5244, 2950)
 SAFE = (1402, 962)
-SAFE_TOP = 683
+SAFE_TOP = 660
 LOCALES = {"en-US": "en", "ja": "ja"}
 HEADLINES = {"en-US": ["Your tmux,", "on the go."], "ja": ["いつもの tmux を、", "外出先から。"]}
 
@@ -39,16 +40,15 @@ def render(locale):
     for i, line in enumerate(lines):
         draw.text((center, SAFE_TOP + 20 + i * size * 1.25), line, font=font, fill=(245, 245, 245), anchor="mt")
 
-    top = SAFE_TOP + 20 + round(len(lines) * size * 1.25) + 90
-    mac = scaled(claude_window(1220, 700), 1.6)
-    place(image, mac, (center - 560 - mac.width, top + 120), alpha=140, blur=80)
-
-    phone = framed(Image.open(store / "iphone" / f"4-permissions-{lang}.png"), 640, 24, 84)
+    top = SAFE_TOP + 20 + round(len(lines) * size * 1.25) + 60
+    phone = framed(Image.open(store / "iphone" / f"4-permissions-{lang}.png"), 980, 30, 110)
+    mac = scaled(claude_window(1220, 700), 1.55)
+    place(image, mac, (center - phone.width // 2 - 200 - mac.width, top + 80), alpha=140, blur=80)
     place(image, phone, (center - phone.width // 2, top))
 
     watch = Image.open(store / "watch" / f"2-detail-{lang}.png")
-    watch = framed(watch, round(watch.width * 1.6), 42, 133)
-    place(image, watch, (center + phone.width // 2 + 140, top + 260))
+    watch = framed(watch, round(watch.width * 2.1), 48, 150)
+    place(image, watch, (center + phone.width // 2 + 160, top + 80))
     return image.convert("RGB")
 
 
