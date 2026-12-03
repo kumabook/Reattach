@@ -1,10 +1,13 @@
-Reattach 3.0.1 (70)
+Reattach 3.0.1 (71)
 
 • Your own relay: deploy relay/ to your Cloudflare account, run reattachd init --relay, and pair with Reattach Pro. No subscription needed. TestFlight purchases are not charged.
 • The Reattach Anywhere subscription is sent only to the Reattach Anywhere relay.
 • The QR code scanner's title is readable over a bright camera image.
+• If the camera is off for Reattach, the scanner says so and opens Settings.
+• Demo mode has a Set Up a Server button to go back to setup.
 
 Test focus / 確認ポイント
 - Pairing with your own relay: Pro prompt without Pro, pairing after purchase / 自分の中継サーバー：Pro なしで購入画面、購入後にペアリング
 - Reattach Anywhere pairing and subscription still work as in 3.0.0 / Anywhere のペアリングと購読が 3.0.0 と同じく動くこと
 - QR scanner title in light and dark surroundings / 明るい場所・暗い場所での QR 画面の見出し
+- Leaving demo mode with Set Up a Server / デモの「サーバーを設定」で設定に戻れること
