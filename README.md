@@ -21,7 +21,7 @@ With optional coding agent integration, get push notifications when Claude Code 
 ```
 
 - **Remote tmux access**: View and control tmux sessions from your iPhone/iPad
-- **Secure access**: Built-in TLS support with Tailscale auto-configuration, or use Cloudflare Tunnel
+- **Secure access**: End-to-end encrypted on the same Wi-Fi, over Tailscale, or from anywhere through the Reattach Anywhere relay; Cloudflare Tunnel also works
 - **Coding agent friendly**: Optional hooks for Claude Code / Codex push notifications
 - **Simple architecture**: reattachd is just a thin wrapper around tmux
 
@@ -44,7 +44,7 @@ See [the changelog](CHANGELOG.md) for release details and upgrade notes.
 
 - macOS or Linux
 - [tmux](https://github.com/tmux/tmux)
-- [Tailscale](https://tailscale.com/) (recommended for remote access) or [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+- For access away from home: [Tailscale](https://tailscale.com/), Reattach Anywhere (in-app subscription), or [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (advanced)
 
 ## Installation
 
@@ -148,7 +148,18 @@ sudo systemctl start reattachd
 
 ### 3. Configure network access
 
-Choose how your iOS device will connect to reattachd:
+The quickest way is `reattachd init`, which sets up the connection, starts reattachd at login, and shows a QR code to scan in the app. Pick the option that matches how you connect:
+
+| Connection | Command | Cost | Encryption |
+|---|---|---|---|
+| Same Wi-Fi | `reattachd init --lan` | Free | End-to-end (Noise) |
+| Tailscale | `reattachd init` | Free | End-to-end (WireGuard + TLS) |
+| Reattach Anywhere | `reattachd init --anywhere` | In-app subscription | End-to-end through the relay (Noise) |
+| Your own domain (advanced) | `reattachd init --url https://…` | Free | TLS to your proxy (Cloudflare can see the traffic with Cloudflare Tunnel) |
+
+Reattach Anywhere needs no VPN, domain, or open port, so it also works when your iPhone already uses another VPN, such as a work VPN. Same Wi-Fi and Reattach Anywhere require reattachd 3.0.0 or later and Reattach 3.0.0 or later.
+
+The sections below set things up by hand.
 
 #### Tailscale (recommended)
 
@@ -210,7 +221,7 @@ REATTACHD_TLS_CERT=/path/to/cert.pem REATTACHD_TLS_KEY=/path/to/key.pem reattach
 
 #### Local network
 
-Use your machine's local IP address directly. Set `REATTACHD_BIND_ADDR=0.0.0.0` in the service file above so reattachd accepts connections from other devices.
+For an encrypted connection on the same Wi-Fi, use `reattachd init --lan`. Otherwise, use your machine's local IP address directly. Set `REATTACHD_BIND_ADDR=0.0.0.0` in the service file above so reattachd accepts connections from other devices.
 
 ```
 URL: http://192.168.x.x:8787
@@ -220,9 +231,9 @@ URL: http://192.168.x.x:8787
 
 > The iOS app sets `NSAllowsLocalNetworking` so plain HTTP is permitted to RFC1918 addresses (`10.x.x.x`, `192.168.x.x`, `172.16–31.x.x`) for local development. This exception does **not** cover Tailscale's `100.64.0.0/10` range — connect over Tailscale via `--tailscale` (HTTPS) instead.
 
-#### Cloudflare Tunnel
+#### Cloudflare Tunnel (advanced)
 
-For secure remote access without exposing ports, set up [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
+If you already manage a domain on Cloudflare, you can reach reattachd without exposing ports through a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/). HTTPS ends at Cloudflare, so Cloudflare can see the traffic; for end-to-end encryption, use the same Wi-Fi, Tailscale, or Reattach Anywhere.
 
 ```bash
 # Create tunnel
