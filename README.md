@@ -3,9 +3,9 @@
 Your tmux sessions on iPhone, iPad, Apple Watch and the Mac menu bar – and a way to answer Claude Code and Codex when they stop to ask for permission.
 
 <p>
-  <img src="docs/images/sessions.png" width="220" alt="Sessions">
-  <img src="docs/images/pane.png" width="220" alt="A tmux pane">
-  <img src="docs/images/notifications.png" width="220" alt="Notifications">
+  <img src="docs/images/sessions.png" width="220" alt="tmux sessions on iPhone">
+  <img src="docs/images/layout.png" width="220" alt="A tmux window with its pane layout">
+  <img src="docs/images/permissions.png" width="220" alt="Answering a Claude Code permission request">
 </p>
 
 [App Store](https://apps.apple.com/app/id6757171671) (iPhone, iPad, Apple Watch and Mac) · [Setup guide](https://reattach.tmux.kumabook.tokyo/setup.html) · [Changelog](CHANGELOG.md)
@@ -33,7 +33,7 @@ reattachd init --anywhere    # or Reattach Anywhere
 ## Pricing
 
 - **Free**: every tmux feature on iPhone and iPad, notifications, permission requests and widgets, one server, and Reattach for Mac with no limits.
-- **Reattach Pro** (one-time purchase): unlimited servers, replying from Apple Watch, and unlimited saved commands.
+- **Reattach Pro** (one-time purchase): unlimited servers, replying from Apple Watch, unlimited saved commands, and connecting through [your own relay](relay/README.md) on a free Cloudflare account.
 - **Reattach Anywhere** (subscription, first month free): the hosted relay for connecting without a VPN or domain, for up to eight machines.
 
 Same Wi-Fi, Tailscale and Cloudflare Tunnel connections are free.
