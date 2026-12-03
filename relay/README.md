@@ -4,7 +4,7 @@ A Cloudflare Worker that forwards end-to-end encrypted Noise frames between reat
 
 The relay never sees plaintext. It knows a random machine ID, when devices connect, and how many bytes pass. It stores the machine ID, a hash of the machine's token and, on the hosted relay, the subscription's transaction ID. It keeps no traffic logs.
 
-The hosted relay at `anywhere.tmux.kumabook.tokyo` asks for the Reattach Anywhere subscription. A relay you run yourself is free.
+The hosted relay at `anywhere.tmux.kumabook.tokyo` asks for the Reattach Anywhere subscription. A relay you run yourself needs no subscription: the App Store app connects to it with Reattach Pro (a one-time purchase), and a Debug build you run from Xcode connects for free.
 
 ## Run your own relay
 
@@ -26,9 +26,9 @@ You need a Cloudflare account (the free plan is enough) and Node.js. No domain i
    reattachd init --relay wss://reattach-relay.<your-subdomain>.workers.dev
    ```
 
-   Scan the QR code in the Reattach app from the App Store. You don't need to build the app.
+   Scan the QR code in the Reattach app. The App Store app asks for Reattach Pro the first time it pairs with your own relay; a Debug build of `ios/` that you run from Xcode doesn't.
 
-A relay without the App Store Server API key (`APPSTORE_ISSUER_ID`, `APPSTORE_KEY_ID`, `APPSTORE_PRIVATE_KEY`) serves every device without asking for the subscription. While pairing, the app may still mention the Reattach Anywhere subscription; you don't need it for your own relay.
+A relay without the App Store Server API key (`APPSTORE_ISSUER_ID`, `APPSTORE_KEY_ID`, `APPSTORE_PRIVATE_KEY`) serves every device without asking for the subscription.
 
 Devices still have to complete the Noise handshake against the machine key pinned from the QR code and be registered with reattachd, so knowing your relay's address is not enough to reach the machine.
 
