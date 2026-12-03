@@ -33,6 +33,12 @@ type TransactionPayload = {
   revocationDate?: number;
 };
 
+// A relay deployed without the App Store Server API key is someone's own relay:
+// it serves every device without asking for the Reattach Anywhere subscription.
+export function requiresSubscription(env: AppStoreEnv): boolean {
+  return Boolean(env.APPSTORE_ISSUER_ID && env.APPSTORE_KEY_ID && env.APPSTORE_PRIVATE_KEY) || env.STOREKIT_TESTING === "1";
+}
+
 export async function checkSubscription(
   env: AppStoreEnv,
   transactionId: string,

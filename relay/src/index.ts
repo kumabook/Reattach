@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { type AppStoreEnv, checkSubscription } from "./appstore";
+import { type AppStoreEnv, checkSubscription, requiresSubscription } from "./appstore";
 
 // Relays opaque Noise frames between one machine (reattachd) and its devices.
 // The relay never sees plaintext: it only knows the machine ID, when sockets
@@ -68,6 +68,7 @@ export class Machine extends DurableObject<Env> {
     if (request.method !== "POST" && request.method !== "DELETE") {
       return new Response("method not allowed", { status: 405 });
     }
+    if (!requiresSubscription(this.env)) return json({}, 200);
     const body = (await request.json().catch(() => undefined)) as
       | { transaction_id?: string; signed_transaction?: string }
       | undefined;
@@ -108,6 +109,7 @@ export class Machine extends DurableObject<Env> {
   }
 
   private async entitled(): Promise<boolean> {
+    if (!requiresSubscription(this.env)) return true;
     const stored = await this.ctx.storage.get<StoredSubscription>("subscription");
     if (!stored) return false;
     const now = Date.now();

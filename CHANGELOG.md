@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Relay
+
+- A relay deployed without the App Store Server API key serves every device without asking for the subscription, so you can run your own relay on a free Cloudflare account and use it with `reattachd init --relay`. See `relay/README.md`.
+
 ## 3.0.0 — Daemon released 2026-12-01; iOS released 2026-12-02
 
 ### Daemon

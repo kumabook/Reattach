@@ -66,7 +66,7 @@ enum Commands {
         /// inbound connection needed, and traffic is end-to-end encrypted.
         #[arg(long, conflicts_with_all = ["url", "relay"])]
         anywhere: bool,
-        /// Like --anywhere, but through the relay at this wss:// URL, such as one you host yourself
+        /// Like --anywhere, but through your own relay at this wss:// URL (see relay/README.md)
         #[arg(long, conflicts_with = "url")]
         relay: Option<String>,
         /// Connect only from the same Wi-Fi: your phone reaches this computer directly,
