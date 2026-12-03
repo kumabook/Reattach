@@ -379,8 +379,8 @@ async fn main() {
                         .unwrap_or(DEFAULT_PORT);
                     format!("https://{}:{}", info.hostname, port)
                 }
-                (None, None) if init::saved_server_url(&data_dir).is_some() => {
-                    init::saved_server_url(&data_dir).unwrap()
+                (None, None) if configured_pairing_url(&data_dir).is_some() => {
+                    configured_pairing_url(&data_dir).unwrap()
                 }
                 (None, None) => {
                     eprintln!("--url is required (or use --tailscale to auto-detect)");
@@ -474,6 +474,25 @@ fn configured_port() -> u16 {
         .ok()
         .and_then(|p| p.parse::<u16>().ok())
         .unwrap_or(DEFAULT_PORT)
+}
+
+/// The URL `reattachd setup` pairs with when no --url is given. Data directories set up
+/// before init saved the server URL still have the Reattach Anywhere or local network
+/// setting, so the pairing URL is rebuilt from it.
+fn configured_pairing_url(data_dir: &std::path::Path) -> Option<String> {
+    if let Some(url) = init::saved_server_url(data_dir) {
+        return Some(url);
+    }
+    if let Some(relay_url) = relay::configured_url(data_dir) {
+        let identity = relay::load_or_create_identity(data_dir).ok()?;
+        let key = noise::load_or_create_key(data_dir).ok()?;
+        return Some(relay::pairing_url(&relay_url, &identity, &key.public));
+    }
+    if lan::configured(data_dir) {
+        let key = noise::load_or_create_key(data_dir).ok()?;
+        return Some(lan::pairing_url(&lan::host()?, lan::port(configured_port()), &key.public));
+    }
+    None
 }
 
 fn setup_url(url: &str, token: &str) -> String {
@@ -1434,6 +1453,19 @@ async fn init_apns_service(data_dir: std::path::PathBuf) -> Option<Arc<ApnsServi
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn setup_rebuilds_the_relay_pairing_url_without_a_saved_server_url() {
+        let dir = std::env::temp_dir().join(format!("reattach-setup-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(configured_pairing_url(&dir), None);
+        relay::save_url(&dir, Some("wss://relay.example")).unwrap();
+        let url = configured_pairing_url(&dir).unwrap();
+        let identity = relay::load_or_create_identity(&dir).unwrap();
+        let key = noise::load_or_create_key(&dir).unwrap();
+        assert_eq!(url, relay::pairing_url("wss://relay.example", &identity, &key.public));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     use super::*;
 
     #[test]

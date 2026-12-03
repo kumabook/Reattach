@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Daemon
+
+- `reattachd setup` without `--url` works for Reattach Anywhere, your own relay and same Wi-Fi even when the data directory has no saved server URL (set up before reattachd saved it): it rebuilds the pairing URL from the saved relay or local network setting.
+
 ### Relay
 
 - A relay deployed without the App Store Server API key serves every device without asking for the subscription, so you can run your own relay on a free Cloudflare account and use it with `reattachd init --relay`. See `relay/README.md`.
