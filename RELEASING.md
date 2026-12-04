@@ -166,7 +166,7 @@ Validation before packaging: 43 iOS unit tests; display-mode menu, split selecti
 ### iOS 3.0.1 (71, then 74)
 
 - Published daemon `v3.0.1` on 2026-12-03 (Release workflow and Homebrew tap). The review server keeps reattachd 3.0.0: the app reads the 3.0.1 permission notification keys and still shows 3.0.0's text.
-- New header images for iPhone Duo and iPad and the 3.0.1 text (`fastlane/metadata`), uploaded to the 3.0.1 version. Review notes carried over from 3.0.0 with the 3.0.1 changes added, and the combined review QR attached again.
-- Build 71 was submitted on 2026-12-03 (submission `2699a63d-929c-4b21-92b4-1691ebd9bd0b`) and withdrawn within the hour to add the Japanese text for the permission notification keys and the notification-tap fix. Builds 72 and 73 went to TestFlight only.
+- A redesigned header image for iPhone Duo, whose text was cut off, and the 3.0.1 text (`fastlane/metadata`), uploaded to the 3.0.1 version. Review notes carried over from 3.0.0 with the 3.0.1 changes added, and the combined review QR attached again.
+- Build 71 was submitted on 2026-12-03 (submission `2699a63d-929c-4b21-92b4-1691ebd9bd0b`) and withdrawn within the hour to add the Japanese text for the permission notification keys. Builds 72 and 73 went to TestFlight only.
 - Build 74 adds the notification-tap fix and the + button in the command list. Release notes set from `fastlane/metadata` through the API, build attached, and submitted with release mode `MANUAL` (submission `e910cd28-058e-46f6-8fdb-2014f30230b5`).
 - Approved on 2026-12-04 and released manually the same day with `appStoreVersionReleaseRequests`, and `main` pushed for the website.
