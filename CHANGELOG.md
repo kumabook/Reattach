@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 3.0.1 — Daemon released 2026-12-03; iOS released 2026-12-04
+
+### Daemon
+
+- Permission notifications follow the iPhone's language: reattachd sends the title, and the body when no prompt was captured, as localization keys instead of fixed Japanese text. Apps before 3.0.1 show them in English.
+- `reattachd setup` without `--url` works for Reattach Anywhere, your own relay and same Wi-Fi even when the data directory has no saved server URL (set up before reattachd saved it): it rebuilds the pairing URL from the saved relay or local network setting.
+
+### Relay
+
+- A relay deployed without the App Store Server API key serves every device without asking for the subscription, so you can run your own relay on a free Cloudflare account and use it with `reattachd init --relay`. See `relay/README.md`.
 
 ### iOS
 
@@ -14,17 +23,6 @@
 - Japanese text for the permission notifications reattachd now sends as localization keys.
 - A pane opened from a tapped notification shows its contents and takes the keyboard; it was black until Refresh, because SwiftUI reported the pushed pane as gone and the app stopped its stream.
 - The command list has a + button that adds a saved command on the spot. It was the only way in from direct input, which keeps no history to save from; the list's empty state pointed at an Edit button it didn't have.
-
-## 3.0.1 — Daemon released 2026-12-03
-
-### Daemon
-
-- Permission notifications follow the iPhone's language: reattachd sends the title, and the body when no prompt was captured, as localization keys instead of fixed Japanese text. Apps before 3.0.1 show them in English.
-- `reattachd setup` without `--url` works for Reattach Anywhere, your own relay and same Wi-Fi even when the data directory has no saved server URL (set up before reattachd saved it): it rebuilds the pairing URL from the saved relay or local network setting.
-
-### Relay
-
-- A relay deployed without the App Store Server API key serves every device without asking for the subscription, so you can run your own relay on a free Cloudflare account and use it with `reattachd init --relay`. See `relay/README.md`.
 
 ## 3.0.0 — Daemon released 2026-12-01; iOS released 2026-12-02
 
